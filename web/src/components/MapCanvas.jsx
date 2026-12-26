@@ -20,10 +20,14 @@ import FunctionsDrawer from "./FunctionsDrawer";
 import mapData from "../../../data/mapData.json";
 import tubeData from "../../../data/tubeData.json";
 import { resolveLabelPositions } from "../utils/labelLayout";
+import { projectStationsOntoLines } from "../utils/tubeLabels";
 import { themes, defaultThemeId } from "../themes";
 import { useTheme } from "../context/ThemeContext";
 
 // Shrinks an element's font-size until its rendered text actually fits its available width.
+// leftGap/rightGap are explicit margins to reserve on each side of the parent, rather than
+// inferring space from the element's own offsetLeft — that assumption only holds for
+// left-anchored text; a centered title needs a symmetric margin on both sides instead.
 function useFitText(
   ref,
   text,
@@ -143,6 +147,22 @@ function MapCanvas() {
 
       return { worldBounds, worldCanvas, positioned, labelPositions, coreBox };
     }, []);
+
+  // Attaches each tube station to the nearest point on its line, so the
+  // name can render directly on the line rather than as a separate pin.
+  // Only depends on the same world bounds/canvas the theatre positions
+  // above already settled on, so it's calculated once alongside them.
+  const tubeStationLabels = useMemo(
+    () =>
+      projectStationsOntoLines(
+        tubeData.stations,
+        tubeData.lines,
+        worldBounds,
+        worldCanvas
+      ),
+    [worldBounds, worldCanvas]
+  );
+
   const [transform, setTransform] = useState(() =>
     getFitTransform(
       viewport.width,
@@ -326,25 +346,29 @@ function MapCanvas() {
             ))
           )}
 
-          {tubeData.stations.map((station) => {
-            const { x, y } = projectPoint(
-              station.lat,
-              station.lng,
-              worldBounds,
-              worldCanvas
-            );
-            return (
+          {tubeStationLabels.map((station) => (
+            <g key={`tube-station-${station.id}`}>
               <circle
-                key={`tube-station-${station.id}`}
-                cx={x}
-                cy={y}
-                r={3.5}
+                cx={station.stationX}
+                cy={station.stationY}
+                r={2.5}
                 style={{ fill: "var(--parchment)", stroke: "var(--ink)" }}
-                strokeWidth={1}
-                opacity={0.9}
+                strokeWidth={0.75}
+                opacity={0.85}
               />
-            );
-          })}
+              <text
+                x={station.labelX}
+                y={station.labelY}
+                textAnchor="middle"
+                transform={`rotate(${station.angleDeg} ${station.labelX} ${station.labelY})`}
+                style={{ fontFamily: "var(--font-body)", fill: "var(--ink)" }}
+                fontSize="8.5"
+                opacity={0.8}
+              >
+                {station.name}
+              </text>
+            </g>
+          ))}
 
           {positioned.map((theatre) => (
             <TheatreMarker
@@ -403,6 +427,8 @@ function MapCanvas() {
           width: "580px",
           maxWidth: "calc(100vw - 48px)",
           zIndex: 4,
+          // On mobile the card is centred under the same anchor as the title, so
+          // an open card visually sits over it rather than competing for space.
           transform: isMobile
             ? `translate(-50%, ${isOpen ? 0 : 16}px)`
             : `translateY(${isOpen ? 0 : 16}px)`,
