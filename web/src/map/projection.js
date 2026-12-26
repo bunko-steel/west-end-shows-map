@@ -1,78 +1,47 @@
-// Converts a theatre's real lat/lng into an x/y position inside our
-// world coordinate space.
-export function projectPoint(lat, lng, bounds, canvas) {
-  const xRatio = (lng - bounds.minLng) / (bounds.maxLng - bounds.minLng);
-  const yRatio = (lat - bounds.maxLat) / (bounds.minLat - bounds.maxLat);
+/**
+ * The map's "world": a flat sheet measured in metres, with (0, 0) at its
+ * north-west corner. A camera scale of 2 therefore means 2 pixels per metre.
+ */
+
+// A production build keeps only `bounds` from this import, so the camera and
+// theatres work before (or without) the large map file, which mapData.js loads.
+import { bounds } from "../../../data/mapData.json";
+
+const METRES_PER_DEGREE = (6371000 * Math.PI) / 180;
+
+// Degrees of longitude are narrower than degrees of latitude in London.
+const middleLat = (bounds.minLat + bounds.maxLat) / 2;
+const METRES_PER_LNG_DEGREE =
+  METRES_PER_DEGREE * Math.cos((middleLat * Math.PI) / 180);
+
+export function project(lat, lng) {
   return {
-    x: canvas.marginX + xRatio * (canvas.width - canvas.marginX * 2),
-    y: canvas.marginY + yRatio * (canvas.height - canvas.marginY * 2),
+    x: (lng - bounds.minLng) * METRES_PER_LNG_DEGREE,
+    y: (bounds.maxLat - lat) * METRES_PER_DEGREE,
   };
 }
 
-export function projectToCanvas(theatre, bounds, canvas) {
-  return projectPoint(theatre.lat, theatre.lng, bounds, canvas);
-}
+const southEast = project(bounds.minLat, bounds.maxLng);
+export const world = { width: southEast.x, height: southEast.y };
 
-export function pointsToPath(points, bounds, canvas, close = false) {
-  const path = points
-    .map(([lat, lng], i) => {
-      const { x, y } = projectPoint(lat, lng, bounds, canvas);
-      return `${i === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`;
-    })
-    .join(" ");
-  return close ? `${path} Z` : path;
-}
+// Must match COORDINATE_SCALE in scraper/lib/geometry.js.
+const COORDINATE_SCALE = 1e6;
 
-// Bounding box around the theatres to figure out how much of world map to display
-export function getBounds(theatres) {
-  const lats = theatres.map((t) => t.lat);
-  const lngs = theatres.map((t) => t.lng);
-  return {
-    minLat: Math.min(...lats),
-    maxLat: Math.max(...lats),
-    minLng: Math.min(...lngs),
-    maxLng: Math.max(...lngs),
-  };
-}
-
-function median(values) {
-  const sorted = values.slice().sort((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-}
-
-// Bounds for the initial view so that we dont look at unrendered parts of the map
-// Exclude outlier theatres in these calculations
-export function getCoreBounds(theatres, exclusionPercent = 5) {
-  const medianLat = median(theatres.map((t) => t.lat));
-  const medianLng = median(theatres.map((t) => t.lng));
-  const cosLat = Math.cos((medianLat * Math.PI) / 180);
-
-  const byDistance = theatres
-    .map((theatre) => {
-      const dLat = theatre.lat - medianLat;
-      const dLng = (theatre.lng - medianLng) * cosLat;
-      return { theatre, dist: Math.sqrt(dLat * dLat + dLng * dLng) };
-    })
-    .sort((a, b) => a.dist - b.dist);
-
-  const keepCount = Math.ceil(byDistance.length * (1 - exclusionPercent / 100));
-  const core = byDistance.slice(0, keepCount).map((entry) => entry.theatre);
-
-  return getBounds(core);
-}
-
-// Figures out the right canvas aspect ratio from real coordinates,
-// correcting for the fact that longitude degrees are "narrower" than
-// latitude degrees this far from the equator.
-export function getCanvasDimensions(bounds, targetWidth = 900) {
-  const avgLatRad = ((bounds.minLat + bounds.maxLat) / 2) * (Math.PI / 180);
-  const lngSpan = bounds.maxLng - bounds.minLng;
-  const latSpan = bounds.maxLat - bounds.minLat;
-  const correctedLngSpan = lngSpan * Math.cos(avgLatRad);
-  const aspectRatio = latSpan / correctedLngSpan;
-  return {
-    width: targetWidth,
-    height: Math.round(targetWidth * aspectRatio),
-  };
+/**
+ * Unpacks one shape from the map files: [lat, lng, dLat, dLng, ...] counted in
+ * millionths of a degree from the south-west corner. Returns world points as
+ * one flat array, [x, y, x, y, ...].
+ */
+export function unpackShape(packed) {
+  const points = new Array(packed.length);
+  let lat = 0;
+  let lng = 0;
+  for (let i = 0; i < packed.length; i += 2) {
+    lat += packed[i];
+    lng += packed[i + 1];
+    points[i] = (lng / COORDINATE_SCALE) * METRES_PER_LNG_DEGREE;
+    points[i + 1] =
+      world.height - (lat / COORDINATE_SCALE) * METRES_PER_DEGREE;
+  }
+  return points;
 }
