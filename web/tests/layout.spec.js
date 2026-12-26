@@ -9,8 +9,11 @@ import {
   openCard,
   openDrawer,
   openMap,
+  project,
   saveScreenshot,
+  stations,
   theatres,
+  watchResizes,
   world,
 } from "./helpers";
 
@@ -145,6 +148,7 @@ test("live resize keeps the place, zoom, card and drawer", async ({ page }) => {
   await page.mouse.up();
   await nextFrame(page);
   const start = await getCentre(page);
+  const getResizes = await watchResizes(page);
 
   // Ends where it began, after passing through every awkward shape.
   for (const [width, height] of [...SIZES, [681, 700], [680, 700], [1440, 900]]) {
@@ -165,6 +169,79 @@ test("live resize keeps the place, zoom, card and drawer", async ({ page }) => {
       page.getByRole("button", { name: "Functions", expanded: true })
     ).toBeVisible();
   }
+
+  // Many small steps, as when dragging the corner of a window.
+  for (let width = 1420; width >= 400; width -= 60) {
+    await page.setViewportSize({ width, height: 500 + (width % 300) });
+  }
+  const { count, faults } = await getResizes();
+  expect(count).toBeGreaterThan(10);
+  expect(faults).toEqual([]);
+});
+
+test("markers, labels and tube lines stay lined up", async ({ browser }) => {
+  const context = await browser.newContext({ deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  await openMap(page);
+  const { x, y } = project(stations.find((s) => s.name === "Leicester Square"));
+  for (const k of [0.6, 1.3, 5]) {
+    await page.evaluate(
+      ([x, y, k]) => window.__mapCamera.show({ x, y }, k),
+      [x, y, k]
+    );
+    await nextFrame(page);
+    const { view } = await getCamera(page);
+    const { layers, stationsOnLines } = await page.evaluate(() => {
+      const canvases = [...document.querySelectorAll(".map-base canvas")];
+      const overlay = document.querySelector(".map-overlay > g").getCTM();
+      const tube = canvases[1].getContext("2d");
+      const circles = [...document.querySelectorAll(".station circle")]
+        .map((circle) => circle.getBoundingClientRect())
+        .map((box) => [box.x + box.width / 2, box.y + box.height / 2])
+        .filter(([x, y]) => x > 0 && y > 0 && x < innerWidth && y < innerHeight);
+      return {
+        layers: [
+          ...canvases.map((canvas) => {
+            const { a, e, f } = canvas.getContext("2d").getTransform();
+            return { k: a / 2, x: e / 2, y: f / 2 };
+          }),
+          { x: overlay.e, y: overlay.f },
+        ],
+        // Is a tube line drawn exactly beneath each station?
+        stationsOnLines: circles.map(
+          ([x, y]) => tube.getImageData(x * 2, y * 2, 1, 1).data[3] > 200
+        ),
+      };
+    });
+    for (const layer of layers) {
+      expect(layer.x).toBeCloseTo(view.x, 2);
+      expect(layer.y).toBeCloseTo(view.y, 2);
+      expect(layer.k ?? view.k).toBeCloseTo(view.k, 5);
+    }
+    expect(stationsOnLines.length).toBeGreaterThan(0);
+    expect(stationsOnLines).not.toContain(false);
+
+    // A theatre's marker, worked out from its address on the globe.
+    const theatre = theatres.find((t) => t.name === "Lyceum Theatre");
+    const box = await page
+      .getByRole("button", { name: /^Lyceum Theatre/ })
+      .locator(".theatre-marker")
+      .boundingBox();
+    const place = project(theatre);
+    const allowed = k < 1 ? 14 : 1; // crowded markers are nudged apart
+    const offBy = Math.hypot(
+      box.x + box.width / 2 - (place.x * view.k + view.x),
+      box.y + box.height / 2 - (place.y * view.k + view.y)
+    );
+    expect(offBy).toBeLessThan(allowed);
+  }
+
+  // Pimlico has nothing near it, so its name must fit.
+  await page.evaluate(() => window.__mapCamera.show({ x: 2900, y: 5500 }, 0.6));
+  await nextFrame(page);
+  await expect(page.locator(".station:not(.is-unlabelled)", { hasText: "Pimlico" }))
+    .toBeAttached();
+  await context.close();
 });
 
 test("an extreme window only changes the zoom while it lasts", async ({

@@ -34,6 +34,9 @@ because d3 doesn't apply its own limits to it.
 - If a fetch fails, keep the existing file and rerun later. Never invent geometry.
 - Raw replies are kept in `scraper/.cache/`. When changing only the processing,
   add `-- --from-cache` to the command instead of asking the server again.
+- Tube lines are bent slightly on purpose, so they run through their station
+  markers (`scraper/lib/stationSnap.js`). They aren't survey-accurate there.
+- OpenStreetMap's licence requires the credit on the map's frame. Keep it visible.
 - `mapData.json` and `tubeData.json` hold packed coordinates. The packing is in
   `scraper/lib/geometry.js` and the unpacking in `web/src/map/projection.js`.
   Change both together.

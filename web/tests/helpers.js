@@ -6,6 +6,7 @@ const readData = (name) =>
     fs.readFileSync(new URL(`../../data/${name}.json`, import.meta.url), "utf-8")
   );
 export const theatres = readData("theatres");
+export const { stations } = readData("tubeData");
 const { bounds } = readData("mapData");
 
 // Worked out from the data file here, not taken from the app being tested.
@@ -16,6 +17,11 @@ export const world = {
     (bounds.maxLng - bounds.minLng) * METRES_PER_DEGREE * Math.cos(middleLat),
   height: (bounds.maxLat - bounds.minLat) * METRES_PER_DEGREE,
 };
+
+export const project = ({ lat, lng }) => ({
+  x: ((lng - bounds.minLng) / (bounds.maxLng - bounds.minLng)) * world.width,
+  y: (bounds.maxLat - lat) * METRES_PER_DEGREE,
+});
 
 export async function openMap(page) {
   await page.goto("/");
@@ -45,6 +51,34 @@ export const nextFrame = (page) =>
         requestAnimationFrame(() => requestAnimationFrame(done))
       )
   );
+
+/**
+ * Checks every resize just before the browser paints it, which is when a blank
+ * or stretched map would show. Returns a function giving the faults found.
+ */
+export async function watchResizes(page) {
+  await page.evaluate(() => {
+    window.__resizes = { count: 0, faults: [] };
+    const map = document.querySelector(".map-overlay");
+    // Added after the app's own observer, so it runs straight after it.
+    new ResizeObserver(() => {
+      const { count, faults } = window.__resizes;
+      window.__resizes.count = count + 1;
+      const { clientWidth: width, clientHeight: height } = map;
+      for (const canvas of document.querySelectorAll(".map-base canvas")) {
+        const fits =
+          canvas.width === Math.round(width * devicePixelRatio) &&
+          canvas.height === Math.round(height * devicePixelRatio);
+        const { data } = canvas
+          .getContext("2d")
+          .getImageData(0, 0, canvas.width, canvas.height);
+        if (!fits) faults.push(`${width}x${height}: canvas has the wrong size`);
+        if (!data.some((v) => v > 0)) faults.push(`${width}x${height}: blank`);
+      }
+    }).observe(map);
+  });
+  return () => page.evaluate(() => window.__resizes);
+}
 
 /** The map coverage rule, plus a look at the actual pixels along each edge. */
 export async function expectCovered(page, where) {
@@ -119,6 +153,7 @@ export async function expectTidyLayout(page, where) {
       drawer: ".drawer-box",
       tassel: ".tassel",
       card: ".map-card",
+      credit: ".map-credit",
     };
     for (const [name, selector] of Object.entries(selectors)) {
       const element = document.querySelector(selector);

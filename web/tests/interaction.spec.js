@@ -67,39 +67,79 @@ test("pulling the rope opens and closes the drawer", async ({ page }) => {
   await expect(drawerButton(page, false)).toBeVisible();
 });
 
-for (const pointerType of ["touch", "pen"]) {
-  test(`a cancelled ${pointerType} pull settles`, async ({ page }) => {
-    await openMap(page);
-    const { x, y } = await ropePoint(page);
-    const cdp = await page.context().newCDPSession(page);
-    if (pointerType === "touch") {
-      const send = (type, touchPoints) =>
-        cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
-      await send("touchStart", [{ x, y }]);
-      await send("touchMove", [{ x, y: y + 20 }]);
-      await send("touchMove", [{ x, y: y + 70 }]);
-      await expect(page.locator(".drawer.is-dragging")).toBeAttached();
-      await send("touchCancel", []);
-    } else {
-      const send = (type, top) =>
-        cdp.send("Input.dispatchMouseEvent", {
-          type,
-          x,
-          y: top,
-          button: "left",
-          buttons: type === "mouseReleased" ? 0 : 1,
-          clickCount: 1,
-          pointerType: "pen",
-        });
-      await send("mousePressed", y);
-      await send("mouseMoved", y + 70);
-      await expect(page.locator(".drawer.is-dragging")).toBeAttached();
-      await send("mouseReleased", y + 70);
-    }
-    await expect(page.locator(".drawer.is-dragging")).toHaveCount(0);
-    await expect(drawerButton(page, true)).toBeVisible();
+const drag = (page) => page.locator(".drawer.is-dragging");
+
+test("a cancelled touch pull settles", async ({ page }) => {
+  await openMap(page);
+  const { x, y } = await ropePoint(page);
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, touchPoints) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await send("touchStart", [{ x, y }]);
+  await send("touchMove", [{ x, y: y + 20 }]);
+  await send("touchMove", [{ x, y: y + 70 }]);
+  await expect(drag(page)).toBeAttached();
+  await send("touchCancel", []);
+  await expect(drag(page)).toHaveCount(0);
+  await expect(drawerButton(page, true)).toBeVisible();
+});
+
+test("a pull finished in one quick flick opens the drawer", async ({ page }) => {
+  await openMap(page);
+  const { x, y } = await ropePoint(page);
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, touchPoints) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  // Sent together, so the release arrives before React has rendered the move.
+  await Promise.all([
+    send("touchStart", [{ x, y }]),
+    send("touchMove", [{ x, y: y + 20 }]),
+    send("touchMove", [{ x, y: y + 150 }]),
+    send("touchEnd", []),
+  ]);
+  await expect(drawerButton(page, true)).toBeVisible();
+});
+
+test("a released pen pull settles", async ({ page }) => {
+  await openMap(page);
+  const { x, y } = await ropePoint(page);
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, top) =>
+    cdp.send("Input.dispatchMouseEvent", {
+      type,
+      x,
+      y: top,
+      button: "left",
+      buttons: type === "mouseReleased" ? 0 : 1,
+      clickCount: 1,
+      pointerType: "pen",
+    });
+  await send("mousePressed", y);
+  await send("mouseMoved", y + 70);
+  await expect(drag(page)).toBeAttached();
+  await send("mouseReleased", y + 70);
+  await expect(drag(page)).toHaveCount(0);
+  await expect(drawerButton(page, true)).toBeVisible();
+});
+
+test("a pull settles even if its release is never reported", async ({ page }) => {
+  await openMap(page);
+  const { x, y } = await ropePoint(page);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 70, { steps: 3 });
+  await expect(drag(page)).toBeAttached();
+  // All the browser sends after, say, a menu swallowed the release: a movement
+  // with no button held.
+  await page.locator(".tassel").dispatchEvent("pointermove", {
+    pointerId: 1,
+    buttons: 0,
+    clientX: x,
+    clientY: y + 75,
   });
-}
+  await expect(drag(page)).toHaveCount(0);
+  await expect(drawerButton(page, true)).toBeVisible();
+});
 
 test("resizing mid-pull doesn't make the drawer jump", async ({ page }) => {
   await openMap(page);
@@ -120,8 +160,6 @@ test("resizing mid-pull doesn't make the drawer jump", async ({ page }) => {
 test("the rope stops animating once it is still", async ({ page }) => {
   await openMap(page);
   const { x, y } = await ropePoint(page);
-  await page.mouse.move(x, y);
-  await page.mouse.move(300, 400);
   const changes = (ms) =>
     page.evaluate(
       (duration) =>
@@ -141,6 +179,10 @@ test("the rope stops animating once it is still", async ({ page }) => {
         }),
       ms
     );
+  await page.mouse.move(x, y);
+  await page.mouse.move(x + 4, y + 4);
+  expect(await changes(200)).toBeGreaterThan(0); // brushing past sways it
+  await page.mouse.move(300, 400);
   await expect.poll(() => changes(300), { timeout: 15000 }).toBe(0);
 });
 
@@ -171,18 +213,48 @@ test("theatres work from the keyboard", async ({ page }) => {
 
 test("canvas follows theme changes and browser zoom", async ({ page }) => {
   await openMap(page);
-  const pixels = () =>
-    page.evaluate(() => document.querySelector("canvas").toDataURL());
-  const classic = await pixels();
+  // A screenshot, not canvas data: reading that back twice makes Chrome switch
+  // to another way of drawing, which changes the pixels by itself.
+  const look = async () => {
+    await page.waitForTimeout(700); // the drawer's bounce
+    return page.screenshot({ clip: { x: 0, y: 200, width: 900, height: 560 } });
+  };
+  // How many pixels are filled with the theme's current park colour?
+  const parkPixels = () =>
+    page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      const hex = style.getPropertyValue("--park").trim();
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      const { width, height } = document.querySelector("canvas");
+      const { data } = document
+        .querySelector("canvas")
+        .getContext("2d")
+        .getImageData(0, 0, width, height);
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const isPark =
+          Math.abs(data[i] - r) < 4 &&
+          Math.abs(data[i + 1] - g) < 4 &&
+          Math.abs(data[i + 2] - b) < 4;
+        if (isPark && data[i + 3] > 0) count++;
+      }
+      return count;
+    });
   await drawerButton(page, false).click();
+  const classic = await look();
   await page.getByRole("button", { name: "Mosaic Marquee palette" }).click();
-  expect(await pixels()).not.toBe(classic);
   // Clicking while the drawer is still opening must not shift its contents.
   const scrolled = page.locator(".drawer-reveal, .drawer-box");
   expect(await scrolled.evaluateAll((all) => all.map((el) => el.scrollTop)))
     .toEqual([0, 0]);
-  await page.waitForTimeout(700); // the opening bounce
+  expect((await look()).equals(classic), "still Classic").toBe(false);
   await saveScreenshot(page, "mosaic-theme");
+  await page.getByRole("button", { name: "Classic Playbill palette" }).click();
+  const back = await look();
+  expect(back.equals(classic), "back to Classic").toBe(true);
+  await page.getByRole("button", { name: "Mosaic Marquee palette" }).click();
+  await nextFrame(page);
+  expect(await parkPixels()).toBeGreaterThan(1000);
 
   // What 200% browser zoom does: half the CSS pixels, each twice as dense.
   const cdp = await page.context().newCDPSession(page);
