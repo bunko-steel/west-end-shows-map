@@ -135,15 +135,13 @@
   cursor: pointer;
 }
 
-.ticket-close span {
+.ticket-close svg {
   display: block;
   margin: auto;
-  width: 25px;
-  border: var(--rule);
-  border-radius: 50%;
-  background: var(--cream);
-  color: var(--ink);
-  font: 700 24px / 25px var(--font-body);
+  width: 28px;
+  fill: var(--cream);
+  stroke: var(--ink);
+  stroke-width: 1.5px;
 }
 
 .ticket-close:focus-visible {

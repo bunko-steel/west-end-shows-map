@@ -122,7 +122,11 @@ function DetailCard({ theatre, onClose, lastUpdated }) {
         onClick={onClose}
         aria-label="Close"
       >
-        <span>×</span>
+        {/* Drawn, because a × character sits off centre in most fonts */}
+        <svg viewBox="-14 -14 28 28" aria-hidden="true">
+          <circle r="13.25" />
+          <path d="M-3.3-3.3 3.3 3.3M3.3-3.3-3.3 3.3" />
+        </svg>
       </button>
     </article>
   );
