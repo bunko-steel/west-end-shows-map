@@ -101,6 +101,19 @@ const relationsQuery = (bounds) => `
   out geom;
 `;
 
+// Garden squares, palace grounds and playing fields. They are often private, so
+// they aren't tagged as parks, but without them the map has odd blank patches.
+const gardensQuery = (bounds) => `
+  [out:json][timeout:900][bbox:${toBbox(bounds)}];
+  (
+    way["leisure"~"^(garden|recreation_ground)$"];
+    way["landuse"~"^(recreation_ground|cemetery|village_green)$"];
+    relation["leisure"~"^(garden|recreation_ground)$"];
+    relation["landuse"~"^(recreation_ground|cemetery|village_green|grass|forest)$"];
+  );
+  out geom;
+`;
+
 const isWater = (tags) =>
   tags.natural === "water" || tags.waterway === "riverbank";
 
@@ -198,7 +211,21 @@ async function main() {
     relationsQuery(bounds)
   );
 
-  const layers = buildLayers(ways.elements, relations.elements, bounds);
+  console.log("Fetching gardens and playing fields...");
+  const gardens = await runOverpassQuery("map-gardens", gardensQuery(bounds));
+
+  // The queries overlap a little, so keep each shape once.
+  const byId = new Map(
+    [ways, relations, gardens]
+      .flatMap((reply) => reply.elements)
+      .map((element) => [`${element.type} ${element.id}`, element])
+  );
+  const elements = [...byId.values()];
+  const layers = buildLayers(
+    elements.filter((element) => element.type === "way"),
+    elements.filter((element) => element.type === "relation"),
+    bounds
+  );
   for (const [name, shapes] of Object.entries(layers)) {
     if (shapes.length === 0) {
       throw new Error(`Overpass returned no usable ${name}`);
