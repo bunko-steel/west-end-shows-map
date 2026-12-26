@@ -1,0 +1,172 @@
+import fs from "node:fs";
+import { expect } from "@playwright/test";
+
+const readData = (name) =>
+  JSON.parse(
+    fs.readFileSync(new URL(`../../data/${name}.json`, import.meta.url), "utf-8")
+  );
+export const theatres = readData("theatres");
+const { bounds } = readData("mapData");
+
+// Worked out from the data file here, not taken from the app being tested.
+const METRES_PER_DEGREE = (6371000 * Math.PI) / 180;
+const middleLat = ((bounds.minLat + bounds.maxLat) / 2) * (Math.PI / 180);
+export const world = {
+  width:
+    (bounds.maxLng - bounds.minLng) * METRES_PER_DEGREE * Math.cos(middleLat),
+  height: (bounds.maxLat - bounds.minLat) * METRES_PER_DEGREE,
+};
+
+export async function openMap(page) {
+  await page.goto("/");
+  await expect(page.locator(".map-base.is-ready")).toBeAttached();
+  // Fonts arrive after the page does (see index.html).
+  await page.waitForFunction(() => document.fonts.size > 0);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+export const getCamera = (page) =>
+  page.evaluate(() => window.__mapCamera.getState());
+
+export async function getCentre(page) {
+  const { view, size } = await getCamera(page);
+  return {
+    x: (size.width / 2 - view.x) / view.k,
+    y: (size.height / 2 - view.y) / view.k,
+    k: view.k,
+  };
+}
+
+/** Waits for the next painted frame, when the canvases are up to date. */
+export const nextFrame = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done))
+      )
+  );
+
+/** The map coverage rule, plus a look at the actual pixels along each edge. */
+export async function expectCovered(page, where) {
+  await nextFrame(page);
+  const { view, size } = await getCamera(page);
+  const viewport = page.viewportSize();
+  expect(size.width, `${where}: map width`).toBe(viewport.width);
+  expect(size.height, `${where}: map height`).toBe(viewport.height);
+
+  const slack = 0.01; // metres, for rounding
+  const left = -view.x / view.k;
+  const top = -view.y / view.k;
+  expect(left, `${where}: left`).toBeGreaterThanOrEqual(-slack);
+  expect(top, `${where}: top`).toBeGreaterThanOrEqual(-slack);
+  expect(left + size.width / view.k, `${where}: right`).toBeLessThanOrEqual(
+    world.width + slack
+  );
+  expect(top + size.height / view.k, `${where}: bottom`).toBeLessThanOrEqual(
+    world.height + slack
+  );
+
+  // Something must be drawn within 40px of every edge of the canvas.
+  const inked = await page.evaluate(() => {
+    const canvas = document.querySelector(".map-base canvas");
+    const { width: w, height: h } = canvas;
+    const band = Math.round(40 * devicePixelRatio);
+    const hasInk = (...area) =>
+      canvas
+        .getContext("2d")
+        .getImageData(...area)
+        .data.some((value) => value > 0);
+    return {
+      top: hasInk(0, 0, w, band),
+      bottom: hasInk(0, h - band, w, band),
+      left: hasInk(0, 0, band, h),
+      right: hasInk(w - band, 0, band, h),
+    };
+  });
+  expect(inked, `${where}: map drawn at every edge`).toEqual({
+    top: true,
+    bottom: true,
+    left: true,
+    right: true,
+  });
+}
+
+export async function expectNoSidewaysScroll(page) {
+  const overflow = await page.evaluate(() => {
+    window.scrollTo(200, 200);
+    const root = document.documentElement;
+    return {
+      extraWidth: root.scrollWidth - root.clientWidth,
+      scrolled: [window.scrollX, window.scrollY],
+      mapScrolled: document.querySelector(".map-view").scrollLeft,
+    };
+  });
+  expect(overflow).toEqual({ extraWidth: 0, scrolled: [0, 0], mapScrolled: 0 });
+}
+
+/** Everything visible stays on screen, and none of it overlaps. */
+export async function expectTidyLayout(page, where) {
+  // Wait for the drawer and card to finish moving.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((animation) => animation.playState === "finished")
+  );
+  const boxes = await page.evaluate(() => {
+    const found = {};
+    const selectors = {
+      title: ".map-title",
+      drawer: ".drawer-box",
+      tassel: ".tassel",
+      card: ".map-card",
+    };
+    for (const [name, selector] of Object.entries(selectors)) {
+      const element = document.querySelector(selector);
+      if (getComputedStyle(element).opacity === "0") continue;
+      const { left, top, right, bottom } = element.getBoundingClientRect();
+      found[name] = { left, top, right, bottom };
+    }
+    return found;
+  });
+  const { width, height } = page.viewportSize();
+  for (const [name, box] of Object.entries(boxes)) {
+    const isInside =
+      box.left >= 0 &&
+      box.top >= 0 &&
+      box.right <= width &&
+      box.bottom <= height;
+    expect(isInside, `${where}: ${name} on screen ${JSON.stringify(box)}`).toBe(
+      true
+    );
+  }
+  const names = Object.keys(boxes);
+  for (const [i, a] of names.entries()) {
+    for (const b of names.slice(i + 1)) {
+      if (a === "drawer" && b === "tassel") continue; // it hangs from there
+      const [p, q] = [boxes[a], boxes[b]];
+      const overlap =
+        p.left < q.right &&
+        q.left < p.right &&
+        p.top < q.bottom &&
+        q.top < p.bottom;
+      expect(overlap, `${where}: ${a} overlaps ${b}`).toBe(false);
+    }
+  }
+}
+
+export const saveScreenshot = (page, name) =>
+  page.screenshot({ path: `tests/screenshots/${name}.png` });
+
+/** Opens the card the way a keyboard user would. Works at any zoom. */
+export async function openCard(page, name = "Lyceum Theatre") {
+  await page.getByRole("button", { name: new RegExp(`^${name}`) }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".has-open-card")).toBeVisible();
+}
+
+export async function openDrawer(page) {
+  await page.getByRole("button", { name: "Functions" }).click();
+  await expect(
+    page.getByRole("button", { name: "Functions", expanded: true })
+  ).toBeVisible();
+}
