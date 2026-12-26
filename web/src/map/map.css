@@ -41,6 +41,24 @@
   pointer-events: none;
 }
 
+/* Set into the frame line, like the printer's name on an old map. */
+.map-credit {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 0;
+  padding: 0 8px;
+  font: italic 600 13px / calc(2 * var(--frame-inset)) var(--font-body);
+  white-space: nowrap;
+  color: var(--ink);
+  background: linear-gradient(var(--parchment), var(--parchment)) center /
+    100% 16px no-repeat;
+}
+
+.map-credit a {
+  display: inline-block; /* the full height of the strip is easier to tap */
+  color: inherit;
+}
+
 .map-title {
   position: absolute;
   top: var(--gutter);

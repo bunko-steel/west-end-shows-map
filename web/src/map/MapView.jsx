@@ -117,6 +117,16 @@ function MapView() {
       </svg>
 
       <div className="map-frame" />
+      <p className="map-credit">
+        Map data ©{" "}
+        <a
+          href="https://www.openstreetmap.org/copyright"
+          target="_blank"
+          rel="noreferrer"
+        >
+          OpenStreetMap
+        </a>
+      </p>
       <h1 className="map-title">THE WEST END</h1>
       <MapStatus status={status} onRetry={retry} />
       <FunctionsDrawer />
