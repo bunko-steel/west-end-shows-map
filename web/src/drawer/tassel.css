@@ -1,0 +1,133 @@
+/* Part of the bar: it is positioned from the bar's bottom edge and never moved
+   separately. --cord-hang (drawer.css) is how far it hangs below. */
+.tassel {
+  position: absolute;
+  top: calc(100% - 22px); /* BAR_EDGE in CurtainTassel.jsx */
+  right: 14px;
+  height: calc(var(--cord-hang) + 22px);
+  overflow: visible;
+  pointer-events: none; /* only the rope itself can be grabbed */
+  touch-action: none;
+
+  --cord-light: color-mix(in oklab, var(--rope), white 38%);
+  --metal-dark: color-mix(in oklab, var(--rope-metal), black 45%);
+}
+
+.tassel path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tassel .tassel-grab {
+  stroke: transparent;
+  stroke-width: 30px;
+  stroke-linecap: butt;
+  pointer-events: stroke;
+  cursor: grab;
+}
+
+@media (pointer: coarse) {
+  .tassel .tassel-grab {
+    stroke-width: 44px;
+  }
+}
+
+.is-dragging .tassel .tassel-grab {
+  cursor: grabbing;
+}
+
+/* The theme's outline shows the rope up against parks and water. */
+.cord-edge {
+  stroke: var(--rope-edge);
+  stroke-width: 8.2px;
+}
+
+.fringe-edge {
+  stroke: var(--rope-edge);
+  stroke-width: 4.4px;
+}
+
+.cord {
+  stroke: var(--rope);
+}
+
+.cord-grooves {
+  stroke: var(--rope-shade);
+  stroke-width: 1.1px;
+}
+
+.cord-shine {
+  stroke: var(--cord-light);
+  stroke-width: 1.3px;
+  opacity: 0.8;
+}
+
+.fringe-back {
+  stroke: var(--rope-shade);
+  stroke-width: 2.6px;
+}
+
+.fringe-front {
+  stroke: var(--rope);
+  stroke-width: 1.7px;
+}
+
+.tassel .tassel-cap {
+  fill: url(#tassel-cap);
+  stroke: var(--rope-edge);
+  stroke-width: 0.7px;
+}
+
+.tassel-metal {
+  fill: url(#tassel-metal);
+  stroke: var(--rope-edge);
+  stroke-width: 0.7px;
+}
+
+.tassel-ring,
+.ring-edge {
+  fill: none;
+  stroke: url(#tassel-metal);
+  stroke-width: 2.6px;
+}
+
+.ring-edge {
+  stroke: var(--rope-edge);
+  stroke-width: 4.6px;
+}
+
+.cord-loop {
+  fill: var(--rope);
+  stroke: var(--rope-edge);
+  stroke-width: 0.9px;
+}
+
+.stud-shine {
+  fill: white;
+  opacity: 0.85;
+}
+
+.metal-light {
+  stop-color: color-mix(in oklab, var(--rope-metal), white 60%);
+}
+
+.metal-mid {
+  stop-color: var(--rope-metal);
+}
+
+.metal-dark {
+  stop-color: var(--metal-dark);
+}
+
+.cord-light {
+  stop-color: var(--cord-light);
+}
+
+.cord-mid {
+  stop-color: var(--rope);
+}
+
+.cord-dark {
+  stop-color: var(--rope-shade);
+}

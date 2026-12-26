@@ -46,6 +46,7 @@ for (const [id, { label, colors: c }] of Object.entries(themes)) {
       ["title", "labelOutline"],
       ["title", "land"],
       ["barText", "bar"],
+      ["bar", "panel"],
       ["panelText", "panel"],
       ["paperText", "paper"],
       ["accent", "paper"],
@@ -78,6 +79,7 @@ for (const [id, { label, colors: c }] of Object.entries(themes)) {
       ["ropeMetal", "ropeEdge", ["land", "park", "water", "bar", "roadMain"]],
       ["stripText", "strip", ["land", "paper", "park", "water"]], // close button
       ["bar", "frame", ["land"]],
+      ["label", "labelOutline", MAP_ROLES], // a station found by searching
       ["tubeEdge", "land", ["roadMain"]],
     ];
     for (const [inner, edge, backdrops] of twoTone) {

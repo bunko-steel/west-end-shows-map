@@ -1,98 +1,191 @@
 .drawer {
-  /* bounce curve, 1.56 for the overshoot */
-  --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --rope-settle: cubic-bezier(0.3, 1, 0.4, 1);
+  --bar-height: 40px;
+  --cord-hang: 104px; /* how far the rope hangs below the bar */
+
+  /* The tallest the panel can be, with the bar and rope still on screen. Below
+     them, 32px is left for the map credit, or 8px above a phone's keyboard. */
+  --below-panel: calc(var(--bar-height) + var(--cord-hang));
+  --panel-max: max(
+    112px,
+    min(
+      100svh - var(--drawer-top) - var(--below-panel) - var(--room-below, 32px),
+      var(--visible-height, 100svh) - var(--drawer-top) - var(--below-panel) -
+        8px
+    )
+  );
+  --drawer-top: var(--gutter);
 
   position: absolute;
-  top: var(--gutter);
+  top: var(--drawer-top);
   right: var(--gutter);
   z-index: 2;
+  display: flex;
+  flex-direction: column-reverse; /* the bar comes first in the page's code */
   width: var(--drawer-width);
-}
-
-.drawer-box {
-  overflow: clip; /* not hidden: focusing a theme could scroll it */
-  border: 1.5px solid var(--frame);
   border-radius: var(--radius);
-  background: var(--panel);
+  box-shadow: var(--drop-shadow);
 }
 
-.drawer-box:has(.drawer-bar:focus-visible) {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
-}
-
+/* The panel stays still behind this window, which drawerMotion.js opens. */
 .drawer-reveal {
-  overflow: clip;
-  transition: height 0.5s var(--bounce);
+  height: 0;
+  overflow: clip; /* not hidden: focusing something could scroll it */
 }
 
-.drawer-tassel {
-  position: absolute;
-  top: 4px;
-  right: -10px;
+.drawer-panel {
+  container: drawer / inline-size;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: var(--panel-max);
+  padding: 14px 16px 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--panel-text) 45%, transparent) transparent;
+  touch-action: pan-y;
+  border: 1.5px solid var(--frame);
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--panel);
+  color: var(--panel-text);
+}
+
+.drawer-panel > * {
+  flex-shrink: 0;
+}
+
+/* The space at the end. While there is more to scroll to, it stays in view and
+   softens whatever it covers, as a hint. */
+.drawer-panel::after {
+  content: "";
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  flex: none;
+  height: 22px;
+  margin: -12px -16px 0; /* over the gap above it, and out to the edges */
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--panel) 74%, transparent) 45%,
+    var(--panel)
+  );
   pointer-events: none;
-  transition: transform 0.5s var(--rope-settle);
 }
 
-.is-dragging .drawer-reveal,
-.is-dragging .drawer-tassel {
-  transition: none;
+/* Only the list of shows gives way when there is less room, far enough for the
+   filter below it to peep out. */
+.drawer-panel > .search {
+  flex: 0 1 430px;
+  min-height: clamp(150px, var(--panel-max) - 72px, 210px);
 }
 
+.drawer-hem {
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* The weighted hem of a stage curtain. Two sets of soft folds with different
+   widths overlap, so the pattern doesn't look machine-made. They only darken
+   the colour, which keeps the label easy to read. */
 .drawer-bar {
-  display: block;
+  --fold: var(--bar-shade);
+  --fold-soft: color-mix(in srgb, var(--fold) 55%, transparent);
+  --fold-faint: color-mix(in srgb, var(--fold) 18%, transparent);
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   width: 100%;
-  height: 36px;
-  padding: 0 56px; /* leaves room for the tassel's knot */
+  height: var(--bar-height);
+  padding: 0 60px 3px; /* leaves room for the ring, and for the trim below */
   border: none;
-  background: var(--bar);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background:
+    /* one line of trim along the bottom */
+    linear-gradient(
+        color-mix(in oklab, var(--bar-trim), white 35%),
+        var(--bar-trim) 45%,
+        color-mix(in oklab, var(--bar-trim), black 35%)
+      )
+      bottom / 100% 3px no-repeat,
+    linear-gradient(
+      transparent 45%,
+      var(--fold-faint) 62%,
+      var(--fold-soft) 82%,
+      var(--fold)
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 9px,
+      var(--fold-faint) 14px,
+      var(--fold-soft) 19px,
+      var(--fold-faint) 22px,
+      transparent 25px 34px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      var(--fold-soft) 0,
+      var(--fold-faint) 5px,
+      transparent 13px 38px,
+      var(--fold-faint) 48px,
+      var(--fold-soft) 53px
+    ),
+    var(--bar);
   color: var(--bar-text);
-  font: italic 600 18px / 1 var(--font-body);
-  letter-spacing: 0.08em;
+  font: italic 600 21px / 1 var(--font-body);
+  letter-spacing: 0.06em;
   white-space: nowrap;
   cursor: pointer;
 }
 
-.tassel {
-  display: block;
-  overflow: visible;
-  transform-origin: top right;
-  touch-action: none;
-  pointer-events: auto;
-  cursor: grab;
+/* Closed, there is no panel above, so all four corners are rounded. */
+.drawer-bar[aria-expanded="false"] {
+  border-radius: var(--radius);
 }
 
-.is-dragging .tassel {
-  cursor: grabbing;
+.drawer-arrow {
+  width: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.25s;
+}
+
+.drawer-bar[aria-expanded="true"] .drawer-arrow {
+  transform: scaleY(-1);
 }
 
 .palette {
   display: grid;
-  margin: 0;
-  padding: 6px;
+  margin: 0 -8px;
+  padding: 6px 0 0;
   border: none;
+  border-top: 1px dashed color-mix(in srgb, var(--panel-text) 50%, transparent);
 }
 
-/* Read out by screen readers. The names say it well enough on screen. */
-.palette-legend {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+/* Two columns wherever the names fit, to leave the shows more room. */
+@container drawer (min-width: 280px) {
+  .palette {
+    grid-template-columns: auto auto;
+  }
 }
 
 .palette-option {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 6px 0 8px;
   border-radius: 4px;
   color: var(--panel-text);
-  font: italic 600 18px / 1.1 var(--font-body);
+  font: italic 600 16px / 1.1 var(--font-body);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -123,8 +216,8 @@
 
 .swatch {
   flex-shrink: 0;
-  width: 26px;
-  height: 26px;
+  width: 22px;
+  height: 22px;
   border: 1.5px solid var(--panel-text);
   border-radius: 50%;
 }
@@ -135,32 +228,53 @@
 
 @media (max-width: 680px) and (min-height: 561px) {
   .drawer {
+    --room-below: 72px; /* the title is at the bottom here */
+
     width: auto;
     left: var(--gutter);
   }
-}
 
-@media (max-width: 680px), (max-height: 560px) {
-  .tassel {
-    transform: scale(0.8);
+  /* While searching, the results may use all of a small panel. */
+  .drawer-panel > .search.is-searching {
+    min-height: min(300px, var(--panel-max) - 26px);
   }
 }
 
-/* Two columns where the list would leave no room for the card or the rope. */
-@media (max-width: 680px) and (max-height: 760px), (max-height: 560px) {
-  .palette {
-    grid-template-columns: 1fr 1fr;
-    padding: 4px;
+/* Short windows have no room to spare, so the rope is short as well. */
+@media (max-height: 560px) {
+  .drawer {
+    --cord-hang: 62px;
   }
 
-  .palette-option {
-    gap: 8px;
-    padding: 0 6px;
-    font-size: 16px;
+  /* Just short enough that the buttons below still show whole. */
+  .drawer-panel > .search {
+    min-height: clamp(106px, var(--panel-max) - 82px, 160px);
   }
 
-  .swatch {
-    width: 22px;
-    height: 22px;
+  /* A keyboard on a sideways phone leaves hardly anything. */
+  .drawer[data-is-cramped] {
+    --drawer-top: 8px;
+    --cord-hang: 46px;
+  }
+
+  .drawer[data-is-cramped] .drawer-panel {
+    padding-top: 7px;
+  }
+
+  .drawer[data-is-cramped] .drawer-panel > .search {
+    min-height: calc(var(--panel-max) - 12px);
+  }
+
+  .drawer[data-is-cramped] .search-results {
+    mask-image: none;
+  }
+}
+
+/* Where the ticket would be underneath the drawer, leave room for it.
+   --card-height comes from MapView. */
+@media (max-width: 1190px) and (min-height: 721px),
+  (max-width: 680px) and (min-height: 561px) {
+  .has-open-card .drawer {
+    --room-below: calc(var(--card-height, 0px) + var(--gutter) + 12px);
   }
 }

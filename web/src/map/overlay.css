@@ -33,10 +33,32 @@
   font-size: 13px;
 }
 
-.station circle {
+.station-dot {
   fill: var(--label-outline);
   stroke: var(--label);
   stroke-width: 1.25px;
+}
+
+.station-ring {
+  display: none;
+  fill: var(--label-outline);
+  stroke: var(--label);
+  stroke-width: 3px;
+}
+
+/* A station found by searching: ringed like a chosen theatre, but in ink. */
+.station[data-highlighted] .station-ring {
+  display: block;
+}
+
+.station[data-highlighted] .station-dot {
+  fill: var(--label);
+  transform: scale(1.75);
+}
+
+.station[data-highlighted] text {
+  font-size: 19px;
+  stroke-width: 5px;
 }
 
 .is-unlabelled text {
@@ -48,10 +70,20 @@
   fill: transparent;
 }
 
+/* Not of the type being filtered by. Still there, but not in the way. */
+.theatre[data-faded] {
+  pointer-events: none;
+}
+
+.theatre[data-faded] .theatre-marker {
+  opacity: 0.25;
+}
+
 .theatre-marker {
   fill: var(--marker);
   stroke: var(--marker-edge);
   stroke-width: 1.75px;
+  transition: opacity 0.2s;
 }
 
 .theatre-ring {

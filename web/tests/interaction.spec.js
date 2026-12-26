@@ -7,20 +7,16 @@ import {
   openCard,
   openMap,
   project,
+  ropePoint,
   saveScreenshot,
   theatres,
+  waitForDrawer,
 } from "./helpers";
 
 const drawerButton = (page, expanded) =>
-  page.getByRole("button", { name: "Functions", expanded });
+  page.getByRole("button", { name: "Explore", expanded });
 const revealHeight = (page) =>
   page.locator(".drawer-reveal").evaluate((el) => el.offsetHeight);
-
-/** A point on the hanging rope, in window coordinates. */
-async function ropePoint(page) {
-  const box = await page.locator(".tassel").boundingBox();
-  return { x: box.x + box.width / 2, y: box.y + box.height * 0.6 };
-}
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 768 });
@@ -61,7 +57,7 @@ test("pulling the rope opens and closes the drawer", async ({ page }) => {
   await page.mouse.up();
   await expect(drawerButton(page, true)).toBeVisible();
 
-  await page.waitForTimeout(700); // the opening bounce
+  await waitForDrawer(page);
   rope = await ropePoint(page);
   await page.mouse.move(rope.x, rope.y);
   await page.mouse.down();
@@ -82,6 +78,12 @@ test("a cancelled touch pull settles", async ({ page }) => {
   await send("touchMove", [{ x, y: y + 20 }]);
   await send("touchMove", [{ x, y: y + 70 }]);
   await expect(drag(page)).toBeAttached();
+  // Still held after a longer pull, not taken over as a scroll
+  for (let i = 8; i < 20; i++) {
+    await send("touchMove", [{ x, y: y + i * 10 }]);
+    await nextFrame(page);
+  }
+  expect(await revealHeight(page)).toBeGreaterThan(150);
   await send("touchCancel", []);
   await expect(drag(page)).toHaveCount(0);
   await expect(drawerButton(page, true)).toBeVisible();
@@ -219,7 +221,7 @@ test("canvas follows theme changes and browser zoom", async ({ page }) => {
   // A screenshot, not canvas data: reading that back twice makes Chrome switch
   // to another way of drawing, which changes the pixels by itself.
   const look = async () => {
-    await page.waitForTimeout(700); // the drawer's bounce
+    await page.waitForTimeout(700); // the theme's fades
     return page.screenshot({ clip: { x: 0, y: 200, width: 900, height: 560 } });
   };
   // Chrome doesn't always smooth a marker's edges the same way twice, so this
@@ -273,12 +275,12 @@ test("canvas follows theme changes and browser zoom", async ({ page }) => {
   await drawerButton(page, false).click();
   const choose = (name) => page.getByRole("radio", { name }).check();
   await choose("Classic Playbill");
+  // Clicking while the drawer is still opening must not shift its contents.
+  const reveal = page.locator(".drawer-reveal");
+  expect(await reveal.evaluate((el) => el.scrollTop)).toBe(0);
+  await page.waitForTimeout(2000); // the rope is in the picture, still swaying
   const classic = await look();
   await choose("Mosaic Marquee");
-  // Clicking while the drawer is still opening must not shift its contents.
-  const scrolled = page.locator(".drawer-reveal, .drawer-box");
-  expect(await scrolled.evaluateAll((all) => all.map((el) => el.scrollTop)))
-    .toEqual([0, 0]);
   expect(await changedPixels(classic, await look()), "still Classic")
     .toBeGreaterThan(10000);
   await saveScreenshot(page, "mosaic-theme");
@@ -319,7 +321,7 @@ test("a failed load explains itself and can be retried", async ({ page }) => {
     const overlaps = await page.evaluate(() => {
       const box = (s) => document.querySelector(s).getBoundingClientRect();
       const note = box(".map-note");
-      return [".map-card", ".drawer-box", ".tassel", ".map-title"].filter((s) => {
+      return [".map-card", ".drawer-hem", ".tassel", ".map-title"].filter((s) => {
         const b = box(s);
         const isHidden = getComputedStyle(document.querySelector(s)).opacity === "0";
         return (

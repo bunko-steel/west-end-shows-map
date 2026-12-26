@@ -15,7 +15,7 @@ function ThemeSwitcher() {
 
   return (
     <fieldset className="palette">
-      <legend className="palette-legend">Colour theme</legend>
+      <legend className="visually-hidden">Colour theme</legend>
       {Object.entries(themes).map(([id, theme]) => (
         <label key={id} className="palette-option">
           <input

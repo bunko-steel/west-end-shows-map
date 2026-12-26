@@ -9,12 +9,12 @@
 * Is it possible to render some landmark building to get rid of blank spaces in map? Tube stations
 * Label some areas to give context of where we are
 * Theatre description - not sure what to do with but currently its boring
-* A search function
 
 ### Done
 * If smaller window expanded to a wider window then unrendered parts of map appear instead of adjusting
 * When zoomed out labels are too small - cant really tell where anything is
 * More zooming should be allowed
+* A search function
 
 ## Running it
 

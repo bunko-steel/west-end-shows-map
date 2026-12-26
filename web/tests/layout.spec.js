@@ -166,7 +166,7 @@ test("live resize keeps the place, zoom, card and drawer", async ({ page }) => {
       page.getByRole("button", { name: /^Lyceum Theatre/, pressed: true })
     ).toBeAttached();
     await expect(
-      page.getByRole("button", { name: "Functions", expanded: true })
+      page.getByRole("button", { name: "Explore", expanded: true })
     ).toBeVisible();
   }
 

@@ -33,6 +33,8 @@ export function createRope(anchor, nodeCount, segmentLength) {
  * @param {number} params.segmentLength
  * @param {number} params.iterations - constraint-solver passes per step;
  *   more = stiffer/more accurate rope, at linear cost
+ * @param {number} params.stiffness - how far every second node is kept apart,
+ *   as a share of the full distance. 0 folds freely, 1 can't bend at all
  * @param {{x:number,y:number}|null} params.cursor - local coordinates, or
  *   null if the pointer isn't nearby
  * @param {number} params.cursorRadius - how close counts as "nearby"
@@ -45,6 +47,7 @@ export function stepRope(
     damping,
     segmentLength,
     iterations,
+    stiffness,
     cursor,
     cursorRadius,
     cursorStrength,
@@ -77,7 +80,28 @@ export function stepRope(
   // (unless one is pinned, which takes the full correction on the other).
   // Repeating this several times per frame is what keeps the rope from
   // stretching like elastic under gravity or a hard pull.
+  const minSpan = 2 * segmentLength * stiffness;
   for (let iter = 0; iter < iterations; iter++) {
+    // A thick cord curves instead of folding, so push apart any node and the
+    // next but one that have come too close.
+    for (let i = 0; i < nodes.length - 2; i++) {
+      const a = nodes[i];
+      const c = nodes[i + 2];
+      const dx = c.x - a.x;
+      const dy = c.y - a.y;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 0.0001;
+      if (dist >= minSpan) continue;
+      const push = (minSpan - dist) / dist / 2;
+      if (!a.pinned) {
+        a.x -= dx * push;
+        a.y -= dy * push;
+      }
+      if (!c.pinned) {
+        c.x += dx * push;
+        c.y += dy * push;
+      }
+    }
+
     for (let i = 0; i < nodes.length - 1; i++) {
       const a = nodes[i];
       const b = nodes[i + 1];

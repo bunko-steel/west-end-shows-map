@@ -1,0 +1,78 @@
+.options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+}
+
+.option-button {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1.5px solid var(--bar);
+  border-radius: var(--radius);
+  background: var(--bar);
+  color: var(--bar-text);
+  font: italic 600 18px / 1 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.option-button.is-quiet {
+  background: none;
+  color: var(--bar);
+}
+
+.option-switch {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--panel-text);
+  font: 600 18px / 1.2 var(--font-body);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Drawn like a stop on a tube line: the station slides along it. */
+.switch-track {
+  position: relative;
+  flex-shrink: 0;
+  width: 44px;
+  height: 20px;
+}
+
+.switch-track::before {
+  content: "";
+  position: absolute;
+  inset: 7px 2px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--panel-text) 45%, transparent);
+  transition: background 0.2s;
+}
+
+.switch-track::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  border: 3px solid var(--panel-text);
+  border-radius: 50%;
+  background: var(--panel);
+  transition: transform 0.2s;
+}
+
+.option-switch[aria-checked="true"] .switch-track::before {
+  background: var(--bar);
+}
+
+.option-switch[aria-checked="true"] .switch-track::after {
+  transform: translateX(24px);
+}

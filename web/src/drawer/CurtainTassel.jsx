@@ -1,249 +1,83 @@
-import { memo, useEffect, useRef, useState } from "react";
-import { buildRope, buildRopeFromPoints } from "./ropeShape";
-import { createRope, stepRope } from "./ropePhysics";
+import { memo, useEffect, useImperativeHandle, useRef } from "react";
+import {
+  CORD_THICKNESS,
+  TASSEL_LENGTH,
+  createRopeAnimation,
+} from "./ropeAnimation";
+import "./tassel.css";
 
-const WIDTH = 82;
-const HEIGHT = 188;
-const CX = 41;
-const CY = 23;
+// Sizes are screen pixels. The drawing starts on the bar: y = BAR_EDGE is the
+// bar's bottom edge, and tassel.css places it there.
+const WIDTH = 56;
+const CX = WIDTH / 2;
+const BAR_EDGE = 22;
+const STUD = { y: BAR_EDGE - 11, r: 5.5 };
+const RING = { y: BAR_EDGE + 1, r: 6.5 };
+const ANCHOR = { x: CX, y: RING.y + RING.r + 2 };
 
-// Anchor or rope to the functions drawer
-const ANCHOR = { x: CX, y: CY };
+// The fringe, drawn from the end of the cord (0, 0) downwards.
+const CAP_BOTTOM = 9;
+const FRINGE_TOP = 12;
 
-// Rope constants
-const NODE_COUNT = 12;
-const ROPE_LENGTH = 120;
-const SEGMENT_LENGTH = ROPE_LENGTH / (NODE_COUNT - 1);
-const ROPE_THICKNESS = 10;
-// How many overlapping quads buildRopeFromPoints() produces for this chain
-const ROPE_SEGMENT_COUNT = NODE_COUNT - 1;
+const CAP =
+  `M -5 ${CAP_BOTTOM} C -6.6 3.5 -4.4 -1.5 0 -1.5 ` +
+  `S 6.6 3.5 5 ${CAP_BOTTOM} Z`;
 
-// The physics always advances in equal steps, so the rope behaves the same on
-// a 60 Hz and a 120 Hz screen. Gravity is applied as gravity*dt^2 each step.
-const STEP_SECONDS = 1 / 60;
-const MAX_STEPS_PER_FRAME = 3; // don't race to catch up after a long pause
-const GRAVITY = 700;
-// Higher damping = more friction
-const DAMPING = 0.9;
-const CONSTRAINT_ITERATIONS = 8;
 
-// Constant for effect of cursor on rope
-const CURSOR_RADIUS = 10; // how close counts as "nearby"
-const CURSOR_STRENGTH = 2; // how hard a nearby node gets pushed
-// How far the tip can be pinned from the anchor while dragging.
-const MAX_PIN_DISTANCE = ROPE_LENGTH * 0.95;
-
-// Stop animating once nothing has moved more than this for a while.
-const STILL_DISTANCE = 0.02;
-const STILL_STEPS = 20;
-
-const RING_R = 5.8;
-const COIL_R = 9;
-
-const COIL_THICKNESS = 5.5;
-
-const STRAND_COUNT = 7;
-const MAX_SPREAD = 18;
-const MAX_DROP = 36;
-
-function circlePathD(cx, cy, r) {
-  return `M ${cx - r} ${cy} A ${r} ${r} 0 1 0 ${
-    cx + r
-  } ${cy} A ${r} ${r} 0 1 0 ${cx - r} ${cy}`;
+/** Threads fanning out from the band, a little shorter towards the sides. */
+function makeFringe(count, topWidth, bottomWidth, length) {
+  return Array.from({ length: count }, (_, i) => {
+    const side = (i / (count - 1)) * 2 - 1; // -1 on the left to 1 on the right
+    const top = (side * topWidth) / 2;
+    const bottom = (side * bottomWidth) / 2;
+    const uneven = i % 2 === 0 ? 0 : 1.2;
+    const end = FRINGE_TOP + length - Math.abs(side) ** 2 * 2.4 - uneven;
+    return `M ${top} ${FRINGE_TOP - 1} C ${top * 1.5} ${FRINGE_TOP + 6} ${bottom} ${
+      FRINGE_TOP + 11
+    } ${bottom} ${end}`;
+  }).join(" ");
 }
 
-// Build the ring and rope once, relative to a local (0,0)
-// Whenever drawer moves, move the whole group, not rebuilding and rerendering the strands every time
-function buildStaticParts() {
-  const coil = buildRope(circlePathD(ANCHOR.x, ANCHOR.y - COIL_R, COIL_R), {
-    step: 3.5,
-    thickness: COIL_THICKNESS,
-    fixGaps: true,
-  });
-
-  const fringe = Array.from({ length: STRAND_COUNT }, (_, i) => {
-    const t = i / (STRAND_COUNT - 1);
-    const centered = t - 0.5; // -0.5 (leftmost) .. 0.5 (rightmost)
-
-    const tipX = centered * MAX_SPREAD * 2;
-    const tipY = 2 + MAX_DROP * (1 - Math.abs(centered) * 0.45);
-    const bulge = centered * MAX_SPREAD * 0.9;
-    const midY = 2 + (tipY - 2) * 0.5;
-    const d = `M 0 2 Q ${bulge} ${midY} ${tipX} ${tipY}`;
-    const thickness = 4.2 - Math.abs(centered) * 2.4;
-
-    return {
-      key: `fringe-${i}`,
-      segments: buildRope(d, { step: 3.5, thickness, fixGaps: true }),
-    };
-  });
-
-  return { coil, fringe };
-}
-
-const getTip = (nodes) => nodes[nodes.length - 1];
-
-function clampToReach({ x, y }) {
-  const dx = x - ANCHOR.x;
-  const dy = y - ANCHOR.y;
-  const distance = Math.hypot(dx, dy);
-  const scale = Math.min(1, MAX_PIN_DISTANCE / (distance || 1));
-  return { x: ANCHOR.x + dx * scale, y: ANCHOR.y + dy * scale };
-}
-
-/**
- * The rope's simulation and drawing, kept apart from React because it runs
- * every frame. It sleeps when the rope is still or the tab is hidden, and
- * wake() starts it again.
- */
-function createRopeAnimation({ svg, ropePaths, tassel }) {
-  const nodes = createRope(ANCHOR, NODE_COUNT, SEGMENT_LENGTH);
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  // Pointer position in window coordinates, or null when it isn't near.
-  let pointer = null;
-  let isPulling = false;
-  let frame = 0;
-  let lastTime = null;
-  let unusedTime = 0;
-  let stillSteps = 0;
-
-  // Convert to the rope's own units. Done every frame, not when the pointer
-  // moves, because the rope itself slides with the drawer in between.
-  const toLocal = ({ clientX, clientY }) => {
-    const rect = svg.getBoundingClientRect();
-    return {
-      x: (clientX - rect.left) * (WIDTH / rect.width),
-      y: (clientY - rect.top) * (HEIGHT / rect.height),
-    };
-  };
-
-  const draw = () => {
-    buildRopeFromPoints(nodes, ROPE_THICKNESS, true).forEach((segment, i) => {
-      ropePaths[i].setAttribute("d", segment.pathD);
-    });
-    const tip = getTip(nodes);
-    const beforeTip = nodes[nodes.length - 2];
-    const angle = Math.atan2(tip.y - beforeTip.y, tip.x - beforeTip.x);
-    const rotation = (angle - Math.PI / 2) * (180 / Math.PI);
-    tassel.setAttribute(
-      "transform",
-      `translate(${tip.x} ${tip.y}) rotate(${rotation})`
-    );
-  };
-
-  const step = (cursor) => {
-    const tip = getTip(nodes);
-    tip.pinned = isPulling;
-    if (isPulling) Object.assign(tip, clampToReach(cursor));
-    const before = nodes.map(({ x, y }) => ({ x, y }));
-
-    stepRope(nodes, {
-      gravity: GRAVITY * STEP_SECONDS * STEP_SECONDS,
-      damping: DAMPING,
-      segmentLength: SEGMENT_LENGTH,
-      iterations: CONSTRAINT_ITERATIONS,
-      cursor,
-      cursorRadius: CURSOR_RADIUS,
-      cursorStrength: CURSOR_STRENGTH,
-    });
-
-    const isStill = nodes.every(
-      (node, i) =>
-        Math.hypot(node.x - before[i].x, node.y - before[i].y) < STILL_DISTANCE
-    );
-    stillSteps = isStill ? stillSteps + 1 : 0;
-  };
-
-  const hangStraight = () => {
-    createRope(ANCHOR, NODE_COUNT, SEGMENT_LENGTH).forEach((node, i) =>
-      Object.assign(nodes[i], node)
-    );
-  };
-
-  const tick = (time) => {
-    frame = 0;
-    if (reducedMotion.matches && !isPulling) {
-      // No swinging: the rope only moves while it is being held.
-      hangStraight();
-      draw();
-      return;
-    }
-
-    unusedTime += lastTime === null ? STEP_SECONDS : (time - lastTime) / 1000;
-    unusedTime = Math.min(unusedTime, STEP_SECONDS * MAX_STEPS_PER_FRAME);
-    lastTime = time;
-    const cursor = pointer && toLocal(pointer);
-    // The small allowance stops 60 Hz timing noise from skipping a step.
-    while (unusedTime >= STEP_SECONDS * 0.95) {
-      step(cursor);
-      unusedTime = Math.max(0, unusedTime - STEP_SECONDS);
-    }
-    draw();
-
-    if (stillSteps < STILL_STEPS) frame = requestAnimationFrame(tick);
-  };
-
-  const wake = () => {
-    stillSteps = 0;
-    if (frame || document.hidden) return;
-    lastTime = null;
-    unusedTime = 0;
-    frame = requestAnimationFrame(tick);
-  };
-
-  const handleVisibility = () => {
-    if (document.hidden) {
-      cancelAnimationFrame(frame);
-      frame = 0;
-    } else {
-      wake();
-    }
-  };
-  document.addEventListener("visibilitychange", handleVisibility);
-  draw();
-  wake();
-
-  return {
-    setPointer(next) {
-      pointer = next;
-      wake();
-    },
-    setPulling(next) {
-      isPulling = next;
-      wake();
-    },
-    destroy() {
-      cancelAnimationFrame(frame);
-      document.removeEventListener("visibilitychange", handleVisibility);
-    },
-  };
-}
+const FRINGE_LENGTH = TASSEL_LENGTH - FRINGE_TOP;
+const FRINGE_BACK = makeFringe(8, 8, 17, FRINGE_LENGTH);
+const FRINGE_FRONT = makeFringe(7, 7, 13.5, FRINGE_LENGTH - 1.5);
 
 // Changes whenever a resize or browser zoom changes what a pixel means.
 const getWindowShape = () =>
   `${window.innerWidth}x${window.innerHeight}@${window.devicePixelRatio}`;
 
 /**
+ * The ring, cord and tassel. The ring is fixed to the bar. Everything below it
+ * swings, and can be pulled.
+ *
  * onPullMove gets the distance pulled since the last call, in pixels.
- * onPullEnd fires exactly once per pull, however it ends.
+ * onPullEnd fires exactly once per pull, however it ends. All three also get
+ * the event's time.
  */
-function CurtainTassel({ onPullStart, onPullMove, onPullEnd }) {
+function CurtainTassel({ ref, onPullStart, onPullMove, onPullEnd }) {
   const svgRef = useRef(null);
-  const ropeRef = useRef(null);
-  const tasselRef = useRef(null);
   const animationRef = useRef(null);
   const dragRef = useRef(null); // { pointerId, lastY, windowShape } while pulling
-  const [{ coil, fringe }] = useState(buildStaticParts);
 
   useEffect(() => {
-    const animation = createRopeAnimation({
-      svg: svgRef.current,
-      ropePaths: ropeRef.current.children,
-      tassel: tasselRef.current,
-    });
+    const animation = createRopeAnimation(svgRef.current, ANCHOR);
     animationRef.current = animation;
-    return () => animation.destroy();
+
+    // Without this, a finger's pull can be taken for scrolling and cancelled.
+    // Setting touch-action on the rope wasn't enough to stop that in Chrome.
+    // Added by hand, because React's touch listeners can't prevent anything.
+    const svg = svgRef.current;
+    const keepTouch = (event) => event.preventDefault();
+    svg.addEventListener("touchstart", keepTouch, { passive: false });
+    return () => {
+      animation.destroy();
+      svg.removeEventListener("touchstart", keepTouch);
+    };
   }, []);
+
+  useImperativeHandle(ref, () => ({
+    carry: (distance) => animationRef.current?.carry(distance),
+  }));
 
   const handlePointerDown = (e) => {
     // Ignore right-clicks and extra fingers.
@@ -257,7 +91,7 @@ function CurtainTassel({ onPullStart, onPullMove, onPullEnd }) {
     };
     animationRef.current.setPointer({ clientX: e.clientX, clientY: e.clientY });
     animationRef.current.setPulling(true);
-    onPullStart();
+    onPullStart(e.timeStamp);
   };
 
   const handlePointerMove = (e) => {
@@ -273,7 +107,9 @@ function CurtainTassel({ onPullStart, onPullMove, onPullEnd }) {
     // After a resize, positions can't be compared with the last one. Skipping
     // one movement stops the drawer jumping.
     const windowShape = getWindowShape();
-    if (windowShape === drag.windowShape) onPullMove(e.clientY - drag.lastY);
+    if (windowShape === drag.windowShape) {
+      onPullMove(e.clientY - drag.lastY, e.timeStamp);
+    }
     drag.lastY = e.clientY;
     drag.windowShape = windowShape;
   };
@@ -285,7 +121,7 @@ function CurtainTassel({ onPullStart, onPullMove, onPullEnd }) {
     dragRef.current = null;
     animationRef.current.setPulling(false);
     animationRef.current.setPointer(null);
-    onPullEnd();
+    onPullEnd(e.timeStamp);
   };
 
   const handlePointerLeave = () => {
@@ -297,46 +133,67 @@ function CurtainTassel({ onPullStart, onPullMove, onPullEnd }) {
       ref={svgRef}
       className="tassel"
       width={WIDTH}
-      height={HEIGHT}
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      aria-hidden="true" // the Functions button does the same job
+      aria-hidden="true" // the Explore button does the same job
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onLostPointerCapture={endPull}
       onPointerLeave={handlePointerLeave}
     >
-      {/* What you can grab: a comfortable width, but not the whole corner. */}
-      <rect x={CX - 24} width="48" height={HEIGHT} fill="transparent" />
-      <g stroke="var(--rope-edge)" strokeWidth="1" strokeLinejoin="round">
-        <g ref={ropeRef} fill="var(--rope)">
-          {Array.from({ length: ROPE_SEGMENT_COUNT }, (_, i) => (
-            <path key={i} />
-          ))}
-        </g>
-        <g ref={tasselRef}>
-          {fringe.map((strand) =>
-            strand.segments.map((seg, i) => (
-              <path
-                key={`${strand.key}-${i}`}
-                d={seg.pathD}
-                fill="var(--rope)"
-              />
-            ))
-          )}
-          <circle
-            r={RING_R}
-            fill="none"
-            stroke="var(--rope-metal)"
-            strokeWidth="2.8"
+      <defs>
+        <linearGradient id="tassel-metal" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" className="metal-light" />
+          <stop offset="0.45" className="metal-mid" />
+          <stop offset="1" className="metal-dark" />
+        </linearGradient>
+        <linearGradient id="tassel-cap" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" className="cord-mid" />
+          <stop offset="0.35" className="cord-light" />
+          <stop offset="1" className="cord-dark" />
+        </linearGradient>
+      </defs>
+
+      {/* ropeAnimation.js moves everything that has a data-part. */}
+      <path data-part="grab" className="tassel-grab" />
+
+      <g className="tassel-rope">
+        <path data-part="edge" className="cord-edge" />
+        <path data-part="cord" className="cord" strokeWidth={CORD_THICKNESS} />
+        <path data-part="grooves" className="cord-grooves" />
+        <path data-part="shine" className="cord-shine" />
+        <g data-part="tassel">
+          <path className="fringe-edge" d={FRINGE_BACK} />
+          <path className="fringe-back" d={FRINGE_BACK} />
+          <path className="fringe-front" d={FRINGE_FRONT} />
+          <path className="tassel-cap" d={CAP} />
+          <rect
+            className="tassel-metal"
+            x="-5.5"
+            y={CAP_BOTTOM - 0.5}
+            width="11"
+            height={FRINGE_TOP - CAP_BOTTOM + 0.5}
+            rx="1.4"
           />
         </g>
-        {coil.map((seg, i) => (
-          <path key={`coil-${i}`} d={seg.pathD} fill="var(--rope-metal)" />
-        ))}
+      </g>
+
+      {/* Fixed to the bar. The cord is looped around the ring's lower edge. */}
+      <g className="tassel-fitting">
+        <circle className="ring-edge" cx={CX} cy={RING.y} r={RING.r} />
+        <circle className="tassel-ring" cx={CX} cy={RING.y} r={RING.r} />
+        <rect
+          className="cord-loop"
+          x={CX - 3.75}
+          y={RING.y + RING.r - 3.5}
+          width="7.5"
+          height="7.5"
+          rx="3"
+        />
+        <circle className="tassel-metal" cx={CX} cy={STUD.y} r={STUD.r} />
+        <circle className="stud-shine" cx={CX - 1.7} cy={STUD.y - 1.9} r="1.3" />
       </g>
     </svg>
   );
 }
 
-// Memo matters: the drawer re-renders on every pull movement, this needn't.
+// Memo matters: the drawer re-renders when it opens, this needn't.
 export default memo(CurtainTassel);

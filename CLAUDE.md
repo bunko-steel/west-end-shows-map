@@ -13,8 +13,8 @@ reviews and commits it. Creating and switching branches is fine.
 - `npm install`
 - `npm run dev -w web`: run the site
 - `npm run lint -w web` and `npm run build -w web`: both must pass
-- `npm run test:layout -w web`: Playwright checks of the layout, tickets, theme
-  contrast and photo credits, a minute or two. The first time, run
+- `npm run test:layout -w web`: Playwright checks of the layout, drawer, search,
+  filter, tickets, theme contrast and photo credits, a few minutes. The first time, run
   `npx playwright install --no-shell chromium webkit` in `web/`.
 - `npm run check-photos -w web`: only the photo licences and credits, in seconds
 - `npm run fetch-map-data -w scraper`, **then** `npm run fetch-tube-data -w scraper`
@@ -70,6 +70,13 @@ because d3 doesn't apply its own limits to it.
 - `data/photos.json` is the only record of photos and credits. The rules are in
   `scraper/lib/photoRules.js`. Never hide the credit on the ticket.
 
+## Drawer, search and filter
+
+- `drawer/drawerMotion.js` is the only thing that moves the drawer. The bar, ring
+  and rope are one element below the panel. Never animate them separately.
+- Former and alternative names are in `search/aliases.js`.
+- Choosing a theatre that the filter has faded clears the filter and says so.
+
 ## Themes
 
 - Every colour in `web/src/theme/themes.js` has one job. Don't reuse a role for
@@ -81,9 +88,9 @@ because d3 doesn't apply its own limits to it.
 
 ## Folders
 
-- `web/src/` is grouped by feature: `map/`, `drawer/`, `ticket/`, `theme/`,
-  `credits/` (its own page), and `shared/` for things used by more than one. CSS
-  sits beside its component.
+- `web/src/` is grouped by feature: `map/`, `drawer/`, `search/`, `filter/`,
+  `ticket/`, `theme/`, `credits/` (its own page), and `shared/` for things used by
+  more than one. CSS sits beside its component.
 - Vercel's root directory is `web/` (set in its dashboard). The site still
   imports from `../data`, so keep that folder where it is.
 - Import only `bounds` from `mapData.json`. Everything else in it is loaded at

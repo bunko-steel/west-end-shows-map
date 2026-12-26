@@ -14,4 +14,18 @@ export const theatres = theatreData.map((theatre) => {
   return { ...theatre, showName, type, status };
 });
 
+/**
+ * A theatre with a current show, of one type if `type` is given. Never the one
+ * picked last time, and not the one already open, unless nothing else is left.
+ */
+export function pickRandomShow(theatres, { type, lastId, openId }) {
+  const shows = theatres.filter(
+    (theatre) => theatre.showName && (!type || theatre.type === type)
+  );
+  const others = shows.filter(({ id }) => id !== lastId);
+  const surprises = others.filter(({ id }) => id !== openId);
+  const [choices = []] = [surprises, others, shows].filter((c) => c.length > 0);
+  return choices[Math.floor(Math.random() * choices.length)];
+}
+
 export const lastUpdated = showsData.lastUpdated;

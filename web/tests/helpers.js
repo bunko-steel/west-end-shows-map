@@ -138,9 +138,49 @@ export async function expectNoSidewaysScroll(page) {
   expect(overflow).toEqual({ extraWidth: 0, scrolled: [0, 0], mapScrolled: 0 });
 }
 
+/** A point halfway down the rope, wherever it has swung to. */
+export const ropePoint = (page) =>
+  page.locator(".tassel-grab").evaluate((path) => {
+    const middle = path.getPointAtLength(path.getTotalLength() / 2);
+    const { x, y } = middle.matrixTransform(path.getScreenCTM());
+    return { x, y };
+  });
+
+/** Takes hold of the rope with the mouse, trying again if it swung away. */
+export async function grabRope(page) {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const point = await ropePoint(page);
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    await nextFrame(page);
+    if (await page.locator(".drawer.is-dragging").count()) return point;
+    await page.mouse.up();
+  }
+  throw new Error("Couldn't take hold of the rope");
+}
+
+/** Waits until the drawer has been the same height for several frames. */
+export const waitForDrawer = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((done) => {
+        const reveal = document.querySelector(".drawer-reveal");
+        let last = null;
+        let same = 0;
+        const check = () => {
+          same = reveal.style.height === last ? same + 1 : 0;
+          last = reveal.style.height;
+          if (same === 6) done();
+          else requestAnimationFrame(check);
+        };
+        check();
+      })
+  );
+
 /** Everything visible stays on screen, and none of it overlaps. */
 export async function expectTidyLayout(page, where) {
   // Wait for the drawer and card to finish moving.
+  await waitForDrawer(page);
   await page.waitForFunction(() =>
     document
       .getAnimations()
@@ -150,14 +190,16 @@ export async function expectTidyLayout(page, where) {
     const found = {};
     const selectors = {
       title: ".map-title",
-      drawer: ".drawer-box",
+      drawer: ".drawer",
       tassel: ".tassel",
       card: ".map-card",
       credit: ".map-credit",
+      note: ".filter-note:not(:has(p:empty))",
     };
     for (const [name, selector] of Object.entries(selectors)) {
       const element = document.querySelector(selector);
-      if (getComputedStyle(element).opacity === "0") continue;
+      if (!element || getComputedStyle(element).opacity === "0") continue;
+      if (getComputedStyle(element).visibility === "hidden") continue;
       const { left, top, right, bottom } = element.getBoundingClientRect();
       found[name] = { left, top, right, bottom };
     }
@@ -200,8 +242,8 @@ export async function openCard(page, name = "Lyceum Theatre") {
 }
 
 export async function openDrawer(page) {
-  await page.getByRole("button", { name: "Functions" }).click();
+  await page.getByRole("button", { name: "Explore" }).click();
   await expect(
-    page.getByRole("button", { name: "Functions", expanded: true })
+    page.getByRole("button", { name: "Explore", expanded: true })
   ).toBeVisible();
 }

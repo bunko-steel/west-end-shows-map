@@ -10,9 +10,11 @@
  *   label, labelOutline  every name on the map, and what keeps it readable
  *   title, frame         the site's title, and the line around the map
  * DRAWER AND ROPE
- *   bar, barText         the drawer's button, and the chosen theme
+ *   bar, barText         the drawer's bar and buttons, and whatever is chosen
+ *   barTrim              the fine line along the bar's hem
  *   panel, panelText     the drawer's inside, and messages
- *   rope, ropeMetal, ropeEdge
+ *   rope, ropeEdge       the cord and tassel, and their outline
+ *   ropeMetal            the ring, stud and band
  * TICKET
  *   paper, paperText     the information panel
  *   accent               production type and status
@@ -42,6 +44,7 @@ export const themes = {
       frame: "#897862",
       bar: "#8c2f38",
       barText: "#fbf6dc",
+      barTrim: "#d6ab55",
       panel: "#fbf7e4",
       panelText: "#391113",
       rope: "#b98a34",
@@ -79,6 +82,7 @@ export const themes = {
       frame: "#6b7fb3",
       bar: "#3553a0",
       barText: "#ffffff",
+      barTrim: "#e9b949",
       panel: "#fcfff2",
       panelText: "#1f1b4d",
       rope: "#3e65b8",
@@ -116,6 +120,7 @@ export const themes = {
       frame: "#393939",
       bar: "#242121",
       barText: "#fefbfb",
+      barTrim: "#d02e26",
       panel: "#fefbfb",
       panelText: "#262323",
       rope: "#d02e26",
@@ -153,6 +158,7 @@ export const themes = {
       frame: "#1b1712",
       bar: "#8c1d2b",
       barText: "#f2ebda",
+      barTrim: "#d3a04c",
       panel: "#f2ebda",
       panelText: "#1b1712",
       rope: "#8c1d2b",
@@ -190,6 +196,7 @@ export const themes = {
       frame: "#182848",
       bar: "#b83d24",
       barText: "#f9f4e6",
+      barTrim: "#f0b352",
       panel: "#f5efdc",
       panelText: "#182848",
       rope: "#d64a2e",

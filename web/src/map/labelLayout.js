@@ -12,10 +12,15 @@ const STATION_RADIUS = 4;
 const MAX_TAP_RADIUS = 22; // a 44px target, the usual comfortable minimum
 const THEATRE_LINE_HEIGHT = 18;
 const STATION_LINE_HEIGHT = 14;
+const HIGHLIGHT_RADIUS = 16; // the ring around a station found by searching
 const STATION_LABEL_OFFSET = 13; // from the tube line to the text's centre
 const LABEL_GAP = 3;
 // One station can have several entrances on the map. Name it once per area.
 const REPEAT_NAME_DISTANCE = 160;
+
+/** Whether a filter by production type fades this theatre back. */
+export const isFilteredOut = (theatre, shownType) =>
+  shownType !== null && theatre.type !== shownType;
 
 /** Nudges markers that would sit on top of each other just far enough apart. */
 function spreadMarkers(points) {
@@ -59,6 +64,7 @@ function makeBox(x, y, width, height, angle = 0) {
     y,
     halfWidth: width / 2,
     halfHeight: height / 2,
+    angle,
     cos: Math.cos(angle),
     sin: Math.sin(angle),
   };
@@ -88,10 +94,10 @@ function overlaps(a, b) {
   );
 }
 
-// Places to try for a theatre's name, best first.
-function theatreSpots(marker, width) {
-  const beside = MARKER_SIZE / 2 + 5 + width / 2;
-  const above = MARKER_SIZE / 2 + 3 + THEATRE_LINE_HEIGHT / 2;
+// Places to try for a name around its marker, best first.
+function spotsAround(marker, width, radius = MARKER_SIZE / 2) {
+  const beside = radius + 5 + width / 2;
+  const above = radius + 3 + THEATRE_LINE_HEIGHT / 2;
   const lean = width * 0.35;
   return [
     [0, above],
@@ -122,9 +128,11 @@ function stationSpots(station, k, width) {
 }
 
 /**
- * Labels are placed one at a time, most important first: the selected theatre,
- * then other theatres (well-spaced ones first, which fits more in), then
- * stations. A label with no free spot is left out until you zoom in.
+ * Labels are placed one at a time, most important first: the highlighted
+ * station and selected theatre, which are always named, then other theatres
+ * (well-spaced ones first, which fits more in), then stations. A label with no
+ * free spot is left out until you zoom in. Theatres that a filter has faded
+ * keep their place, so nothing jumps, but have no name.
  *
  * `previousSpots` maps id -> the spot used last time. It is tried first, so
  * labels don't hop between sides while zooming. This function updates it.
@@ -134,6 +142,8 @@ export function layoutOverlay({
   stations,
   k,
   selectedId,
+  highlightedId,
+  shownType,
   previousSpots,
 }) {
   const markers = theatres.map((t) => ({ id: t.id, x: t.x * k, y: t.y * k }));
@@ -145,10 +155,11 @@ export function layoutOverlay({
 
   const taken = [
     ...markers.map((m) => makeBox(m.x, m.y, MARKER_SIZE, MARKER_SIZE)),
-    ...stations.map((s) => ({
-      ...makeBox(s.x * k, s.y * k, STATION_RADIUS * 2, STATION_RADIUS * 2),
-      stationId: s.id,
-    })),
+    ...stations.map((s) => {
+      const isHighlighted = s.id === highlightedId;
+      const size = 2 * (isHighlighted ? HIGHLIGHT_RADIUS : STATION_RADIUS);
+      return { ...makeBox(s.x * k, s.y * k, size, size), stationId: s.id };
+    }),
   ];
   const labels = new Map();
 
@@ -168,6 +179,26 @@ export function layoutOverlay({
     return true;
   };
 
+  // For names that must show, wherever they cover least.
+  const placeAlways = (id, spots) => {
+    if (place(id, spots)) return;
+    const clashes = (spot) => taken.filter((o) => overlaps(spot, o)).length;
+    const [best] = [...spots].sort((a, b) => clashes(a) - clashes(b));
+    labels.set(id, best);
+    taken.push(best);
+  };
+
+  const highlighted = stations.find((s) => s.id === highlightedId);
+  if (highlighted) {
+    const marker = { x: highlighted.x * k, y: highlighted.y * k };
+    previousSpots.delete(highlightedId); // it had a different set of spots
+    placeAlways(
+      highlightedId,
+      spotsAround(marker, highlighted.labelWidth, HIGHLIGHT_RADIUS)
+    );
+    previousSpots.delete(highlightedId);
+  }
+
   const byImportance = theatres
     .map((theatre, i) => ({ theatre, marker: markers[i] }))
     .sort(
@@ -176,17 +207,13 @@ export function layoutOverlay({
         b.theatre.isolation - a.theatre.isolation
     );
   for (const { theatre, marker } of byImportance) {
-    const spots = theatreSpots(marker, theatre.labelWidth);
-    if (!place(theatre.id, spots) && theatre.id === selectedId) {
-      // The selected theatre is always named, wherever it covers least.
-      const clashes = (spot) => taken.filter((o) => overlaps(spot, o)).length;
-      const [best] = [...spots].sort((a, b) => clashes(a) - clashes(b));
-      labels.set(theatre.id, best);
-      taken.push(best);
-    }
+    if (isFilteredOut(theatre, shownType)) continue;
+    const spots = spotsAround(marker, theatre.labelWidth);
+    if (theatre.id === selectedId) placeAlways(theatre.id, spots);
+    else place(theatre.id, spots);
   }
 
-  const named = [];
+  const named = highlighted ? [highlighted] : [];
   for (const station of stations) {
     const isRepeat = named.some(
       (other) =>
@@ -194,7 +221,7 @@ export function layoutOverlay({
         Math.hypot(other.x - station.x, other.y - station.y) * k <
           REPEAT_NAME_DISTANCE
     );
-    if (isRepeat) continue;
+    if (isRepeat || station.id === highlightedId) continue;
     if (place(station.id, stationSpots(station, k, station.labelWidth))) {
       named.push(station);
     }

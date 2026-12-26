@@ -4,6 +4,13 @@
   --font-body: "Cormorant Garamond", serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
 
+  /* --shadow is only a colour, so each theme can tint it. */
+  --drop-shadow: 0 10px 24px var(--shadow);
+
+  /* Shaded folds and strands. Mixing with black keeps the colour's own hue. */
+  --bar-shade: color-mix(in oklab, var(--bar), black 45%);
+  --rope-shade: color-mix(in oklab, var(--rope), black 38%);
+
   --radius: 8px;
 
   /* Everything on the page lines up with one of these two edges. */
@@ -34,6 +41,16 @@ body {
 
 p {
   margin: 0;
+}
+
+/* For screen readers only. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: clip;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 a:focus-visible,

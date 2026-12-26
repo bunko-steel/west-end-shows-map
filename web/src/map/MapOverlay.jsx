@@ -6,7 +6,7 @@
  */
 
 import { memo, useImperativeHandle, useLayoutEffect, useRef } from "react";
-import { MARKER_SIZE, layoutOverlay } from "./labelLayout";
+import { MARKER_SIZE, isFilteredOut, layoutOverlay } from "./labelLayout";
 import "./overlay.css";
 
 const HALF_MARKER = MARKER_SIZE / 2;
@@ -22,6 +22,8 @@ function MapOverlay({
   theatres,
   stations,
   selectedId,
+  highlightedId,
+  shownType,
   onSelect,
   onKeyboardFocus,
 }) {
@@ -57,6 +59,8 @@ function MapOverlay({
       stations: layout.stations,
       k,
       selectedId,
+      highlightedId,
+      shownType,
       previousSpots: layout.previousSpots,
     });
 
@@ -72,7 +76,7 @@ function MapOverlay({
         text.setAttribute("y", label.y - y);
       }
     }
-    for (const { id, x, y, angle } of layout.stations) {
+    for (const { id, x, y } of layout.stations) {
       const element = elements.get(id);
       const label = labels.get(id);
       element.setAttribute("transform", `translate(${x * k} ${y * k})`);
@@ -83,7 +87,7 @@ function MapOverlay({
           .setAttribute(
             "transform",
             `translate(${label.x - x * k} ${label.y - y * k}) ` +
-              `rotate(${toDegrees(angle)})`
+              `rotate(${toDegrees(label.angle)})`
           );
       }
     }
@@ -102,12 +106,12 @@ function MapOverlay({
     focusTheatre: (id) => elementsRef.current.get(id)?.focus(),
   }));
 
-  // New stations or a new selection change which labels fit.
+  // New stations, a new selection or a filter change which labels fit.
   useLayoutEffect(() => {
     layoutRef.current.isStale = true;
     if (viewRef.current) draw(viewRef.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- draw is remade each render
-  }, [theatres, stations, selectedId]);
+  }, [theatres, stations, selectedId, highlightedId, shownType]);
 
   // Label widths are only right once the web fonts have arrived.
   useLayoutEffect(() => {
@@ -125,48 +129,66 @@ function MapOverlay({
     onSelect(id);
   };
 
+  // SVG paints in order, so the highlighted station goes last to be on top.
+  const paintOrder = highlightedId
+    ? [...stations].sort(
+        (a, b) => (a.id === highlightedId) - (b.id === highlightedId)
+      )
+    : stations;
+
   return (
     <g ref={panRef}>
       <g aria-hidden="true">
-        {stations.map((station) => (
-          <g key={station.id} ref={register(station.id)} className="station">
-            <circle r="4" />
+        {paintOrder.map((station) => (
+          <g
+            key={station.id}
+            ref={register(station.id)}
+            className="station"
+            data-highlighted={station.id === highlightedId || undefined}
+          >
+            <circle className="station-ring" r="14" />
+            <circle className="station-dot" r="4" />
             <text>{station.name}</text>
           </g>
         ))}
       </g>
-      {theatres.map((theatre) => (
-        <g
-          key={theatre.id}
-          ref={register(theatre.id)}
-          className="theatre"
-          role="button"
-          tabIndex={0}
-          aria-label={describe(theatre)}
-          aria-pressed={theatre.id === selectedId}
-          onClick={(event) => {
-            event.stopPropagation(); // the map's own click closes the card
-            onSelect(theatre.id);
-          }}
-          onKeyDown={(event) => handleKeyDown(event, theatre.id)}
-          onFocus={(event) => {
-            if (event.currentTarget.matches(":focus-visible")) {
-              onKeyboardFocus(theatre);
-            }
-          }}
-        >
+      {theatres.map((theatre) => {
+        const isFaded = isFilteredOut(theatre, shownType);
+        return (
+          <g
+            key={theatre.id}
+            ref={register(theatre.id)}
+            className="theatre"
+            data-faded={isFaded || undefined}
+            role="button"
+            tabIndex={isFaded ? -1 : 0}
+            aria-hidden={isFaded || undefined}
+            aria-label={describe(theatre)}
+            aria-pressed={theatre.id === selectedId}
+            onClick={(event) => {
+              event.stopPropagation(); // the map's own click closes the card
+              onSelect(theatre.id);
+            }}
+            onKeyDown={(event) => handleKeyDown(event, theatre.id)}
+            onFocus={(event) => {
+              if (event.currentTarget.matches(":focus-visible")) {
+                onKeyboardFocus(theatre);
+              }
+            }}
+          >
           <circle className="theatre-tap" />
-          <circle className="theatre-ring" r="14" />
-          <rect
-            className="theatre-marker"
-            x={-HALF_MARKER}
-            y={-HALF_MARKER}
-            width={MARKER_SIZE}
-            height={MARKER_SIZE}
-          />
-          <text>{theatre.name}</text>
-        </g>
-      ))}
+            <circle className="theatre-ring" r="14" />
+            <rect
+              className="theatre-marker"
+              x={-HALF_MARKER}
+              y={-HALF_MARKER}
+              width={MARKER_SIZE}
+              height={MARKER_SIZE}
+            />
+            <text>{theatre.name}</text>
+          </g>
+        );
+      })}
     </g>
   );
 }
