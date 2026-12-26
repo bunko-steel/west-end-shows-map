@@ -28,8 +28,7 @@ export function createRope(anchor, nodeCount, segmentLength) {
  * @param {object[]} nodes
  * @param {object} params
  * @param {number} params.gravity - downward acceleration for this step
- *   (already multiplied by dt^2 by the caller - see the note in
- *   CurtainTassel.jsx on why dt belongs there, not in here)
+ *   (already multiplied by dt^2 by the caller, CurtainTassel.jsx)
  * @param {number} params.damping - velocity retained per step (e.g. 0.98)
  * @param {number} params.segmentLength
  * @param {number} params.iterations - constraint-solver passes per step;

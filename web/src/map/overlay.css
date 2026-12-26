@@ -1,0 +1,75 @@
+/* Sizes here are real screen pixels: the overlay is never scaled. */
+
+.theatre,
+.station {
+  font-family: var(--font-body);
+  font-weight: 600;
+}
+
+.theatre text,
+.station text {
+  text-anchor: middle;
+  dominant-baseline: central;
+  fill: var(--ink);
+  /* A parchment outline keeps names readable where roads cross them. */
+  paint-order: stroke;
+  stroke: var(--parchment);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+  transition: opacity 0.15s;
+}
+
+.theatre {
+  cursor: pointer;
+  outline: none; /* replaced by .theatre-ring, which works in every browser */
+}
+
+.theatre text {
+  font-size: 17px;
+  font-style: italic;
+}
+
+.station text {
+  font-size: 13px;
+}
+
+.station circle {
+  fill: var(--parchment);
+  stroke: var(--ink);
+  stroke-width: 1.25px;
+}
+
+.is-unlabelled text {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.theatre-tap {
+  fill: transparent;
+}
+
+.theatre-marker {
+  fill: var(--curtain-red);
+  stroke: var(--ink);
+  stroke-width: 1px;
+}
+
+.theatre-ring {
+  fill: none;
+  stroke-width: 3px;
+}
+
+.theatre:hover .theatre-marker,
+.theatre[aria-pressed="true"] .theatre-marker {
+  transform: scale(1.35);
+}
+
+.theatre[aria-pressed="true"] .theatre-ring {
+  fill: var(--parchment);
+  stroke: var(--curtain-red);
+}
+
+.theatre:focus-visible .theatre-ring {
+  fill: var(--parchment);
+  stroke: var(--ink);
+}

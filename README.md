@@ -6,13 +6,27 @@
 * Change up the colour scheme as well, something more Playbill themed?
 * Currently description of theatre is just a small pop-up in the corner, think of smth more creative
 * Is it possible to add art/music/images?
-* If smaller window expanded to a wider window then unrendered parts of map appear instead of adjusting
 * Is it possible to render some landmark building to get rid of blank spaces in map? Tube stations
 * Label some areas to give context of where we are
 * Theatre description - not sure what to do with but currently its boring
+* A search function
+
+### Done
+* If smaller window expanded to a wider window then unrendered parts of map appear instead of adjusting
 * When zoomed out labels are too small - cant really tell where anything is
 * More zooming should be allowed
-* A search function
+
+## Running it
+
+```
+npm install
+npm run dev -w web
+```
+
+`web/` is the site, `scraper/` collects the data, and `data/` is what they share.
+Other commands and the project's rules are in [CLAUDE.md](CLAUDE.md).
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
 
 Link: https://west-end-shows-map-web.vercel.app
 

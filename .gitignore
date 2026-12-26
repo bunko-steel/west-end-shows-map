@@ -134,3 +134,6 @@ dist
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+
+# Raw Overpass replies, kept for reprocessing (scraper/lib/overpass.js)
+scraper/.cache/

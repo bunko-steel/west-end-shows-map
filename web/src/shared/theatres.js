@@ -1,5 +1,5 @@
-import theatres from "../../data/theatres.json";
-import showsData from "../../data/shows.json";
+import theatres from "../../../data/theatres.json";
+import showsData from "../../../data/shows.json";
 
 // theatres.json contains all theatres (list barely updates)
 // shows.json contains all shows (updates more frequently)

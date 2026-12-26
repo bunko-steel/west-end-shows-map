@@ -1,349 +1,240 @@
 /**
- * Fetches street/road geometry, water features, and park/green-space
- * geometry from OpenStreetMap so the frontend can render a full stylized
- * map around the theatres, not just roads
+ * Fetches roads, water and parks from OpenStreetMap and writes
+ * data/mapData.json. Run this before fetchTubeData.js, which reuses its bounds.
  */
 
 import fs from "fs/promises";
+import { runFetchScript, runOverpassQuery } from "./lib/overpass.js";
+import {
+  METRES_PER_DEGREE,
+  chainSegments,
+  clipLine,
+  clipPolygon,
+  encodePoints,
+  isClosed,
+  signedAreaSquareMetres,
+  simplify,
+  toPoints,
+} from "./lib/geometry.js";
 
 const THEATRES_PATH = new URL("../data/theatres.json", import.meta.url);
 const OUTPUT_PATH = new URL("../data/mapData.json", import.meta.url);
 
-const PADDING_DEGREES = 0.008;
+// The website never shows anything outside this area. It is sized so that a
+// 5120x1440 window and a 360x800 phone both open at a comfortable zoom.
+const MAP_WIDTH_METRES = 6800;
+const MAP_HEIGHT_METRES = 6100;
+const MIN_THEATRE_PADDING_METRES = 500;
 
-// Compute a bounding box for map containing all theatres, with padding
-const SOUTH_EXTRA_PADDING = 0.008;
+const SIMPLIFY_METRES = 0.5;
+// Verges and flower beds smaller than this are invisible on the map.
+const MIN_AREA_SQUARE_METRES = 60;
 
-function getPaddedBounds(theatres) {
+const MAIN_ROADS = new Set(["primary", "secondary"]);
+
+function median(values) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = sorted.length / 2;
+  return (sorted[Math.floor(middle)] + sorted[Math.ceil(middle) - 1]) / 2;
+}
+
+// Centred on the median theatre, so the two at Victoria don't drag it south.
+function getMapBounds(theatres) {
   const lats = theatres.map((t) => t.lat);
   const lngs = theatres.map((t) => t.lng);
+  const centre = { lat: median(lats), lng: median(lngs) };
+  const latDegrees = (metres) => metres / METRES_PER_DEGREE;
+  const lngDegrees = (metres) =>
+    latDegrees(metres) / Math.cos((centre.lat * Math.PI) / 180);
+  const round = (degrees) => Number(degrees.toFixed(6));
 
-  return {
-    minLat: Math.min(...lats) - PADDING_DEGREES - SOUTH_EXTRA_PADDING,
-    maxLat: Math.max(...lats) + PADDING_DEGREES,
-    minLng: Math.min(...lngs) - PADDING_DEGREES,
-    maxLng: Math.max(...lngs) + PADDING_DEGREES,
+  const bounds = {
+    minLat: round(centre.lat - latDegrees(MAP_HEIGHT_METRES / 2)),
+    maxLat: round(centre.lat + latDegrees(MAP_HEIGHT_METRES / 2)),
+    minLng: round(centre.lng - lngDegrees(MAP_WIDTH_METRES / 2)),
+    maxLng: round(centre.lng + lngDegrees(MAP_WIDTH_METRES / 2)),
   };
-}
 
-const OVERPASS_URL = "https://overpass.private.coffee/api/interpreter";
-const RETRYABLE_STATUSES = new Set([502, 503, 504]);
-const MAX_ATTEMPTS = 4;
-
-async function runOverpassQuery(query, attempt = 1) {
-  let response;
-  try {
-    response = await fetch(OVERPASS_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        Accept: "*/*",
-        "User-Agent": "west-end-map-learning-project/1.0",
-      },
-      body: `data=${encodeURIComponent(query)}`,
-    });
-  } catch (networkErr) {
-    if (attempt >= MAX_ATTEMPTS) throw networkErr;
-    return retryAfterDelay(query, attempt, networkErr.message);
-  }
-
-  if (response.ok) return response.json();
-
-  const body = await response.text();
-  if (RETRYABLE_STATUSES.has(response.status) && attempt < MAX_ATTEMPTS) {
-    return retryAfterDelay(query, attempt, `HTTP ${response.status}`);
-  }
-  throw new Error(`Overpass API returned ${response.status}: ${body}`);
-}
-
-async function retryAfterDelay(query, attempt, reason) {
-  const delaySeconds = 15 * attempt; // 15s, 30s, 45s
-  console.log(
-    `  Overpass request failed (${reason}) - server is likely busy. ` +
-      `Retrying in ${delaySeconds}s (attempt ${attempt + 1}/${MAX_ATTEMPTS})...`
+  const padLat = latDegrees(MIN_THEATRE_PADDING_METRES);
+  const padLng = lngDegrees(MIN_THEATRE_PADDING_METRES);
+  const outside = theatres.filter(
+    (t) =>
+      t.lat - padLat < bounds.minLat ||
+      t.lat + padLat > bounds.maxLat ||
+      t.lng - padLng < bounds.minLng ||
+      t.lng + padLng > bounds.maxLng
   );
-  await new Promise((r) => setTimeout(r, delaySeconds * 1000));
-  return runOverpassQuery(query, attempt + 1);
-}
-
-function buildFeaturesQuery(bounds) {
-  const bboxArgs = `${bounds.minLat},${bounds.minLng},${bounds.maxLat},${bounds.maxLng}`;
-  return `
-    [out:json][timeout:1200];
-    (
-      way["highway"~"^(primary|secondary|tertiary|unclassified|residential|pedestrian|living_street)$"]
-        (${bboxArgs});
-      way["natural"="water"]
-        (${bboxArgs});
-      way["waterway"="riverbank"]
-        (${bboxArgs});
-      way["leisure"="park"]
-        (${bboxArgs});
-      way["landuse"~"^(grass|forest)$"]
-        (${bboxArgs});
+  if (outside.length > 0) {
+    throw new Error(
+      `Too close to the map edge: ${outside.map((t) => t.name).join(", ")}. ` +
+        "Increase MAP_WIDTH_METRES or MAP_HEIGHT_METRES."
     );
-    out geom(${bboxArgs});
-  `;
+  }
+  return bounds;
 }
 
-/**
- * Seperate query for the river banks as want to fill in the river in one colour
- */
-function buildRiverbankQuery(bounds) {
-  const bboxArgs = `${bounds.minLat},${bounds.minLng},${bounds.maxLat},${bounds.maxLng}`;
-  return `
-    [out:json][timeout:1800];
-    (
-      relation["natural"="water"](${bboxArgs});
-      relation["waterway"="riverbank"](${bboxArgs});
+const toBbox = (b) => `${b.minLat},${b.minLng},${b.maxLat},${b.maxLng}`;
+
+// Both queries ask for complete shapes ("out geom" with no box). We cut them to
+// the bounds ourselves, so roads reach the edge and parks keep their outline.
+const waysQuery = (bounds) => `
+  [out:json][timeout:900][bbox:${toBbox(bounds)}];
+  (
+    way["highway"~"^(primary|secondary|tertiary|unclassified|residential|pedestrian|living_street)$"];
+    way["natural"="water"];
+    way["waterway"="riverbank"];
+    way["leisure"="park"];
+    way["landuse"~"^(grass|forest)$"];
+  );
+  out geom;
+`;
+
+// Large areas such as the Thames and Hyde Park are "relations": many ways that
+// together make one outline.
+const relationsQuery = (bounds) => `
+  [out:json][timeout:900][bbox:${toBbox(bounds)}];
+  (
+    relation["natural"="water"];
+    relation["waterway"="riverbank"];
+    relation["leisure"="park"];
+  );
+  out geom;
+`;
+
+// Garden squares, palace grounds and playing fields. They are often private, so
+// they aren't tagged as parks, but without them the map has odd blank patches.
+const gardensQuery = (bounds) => `
+  [out:json][timeout:900][bbox:${toBbox(bounds)}];
+  (
+    way["leisure"~"^(garden|recreation_ground)$"];
+    way["landuse"~"^(recreation_ground|cemetery|village_green)$"];
+    relation["leisure"~"^(garden|recreation_ground)$"];
+    relation["landuse"~"^(recreation_ground|cemetery|village_green|grass|forest)$"];
+  );
+  out geom;
+`;
+
+const isWater = (tags) =>
+  tags.natural === "water" || tags.waterway === "riverbank";
+
+/** Joins a relation's outer ways into closed rings. Holes are skipped. */
+function getRelationRings(relation) {
+  const outerWays = relation.members.filter(
+    (m) => m.type === "way" && m.role === "outer" && m.geometry
+  );
+  const chains = chainSegments(outerWays.map((m) => toPoints(m.geometry)));
+  const rings = chains.filter(isClosed);
+  if (rings.length < chains.length) {
+    // Closing an open chain would draw a false straight line across the map.
+    console.warn(
+      `  Relation ${relation.id} (${relation.tags.name ?? "unnamed"}): ` +
+        `skipped ${chains.length - rings.length} outline(s) that don't close`
     );
-    out geom;
-  `;
+  }
+  return { rings, wayIds: outerWays.map((m) => m.ref) };
 }
 
-function pointsEqual(a, b) {
-  return Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
-}
+function buildLayers(ways, relations, bounds) {
+  const layers = {
+    parks: [],
+    water: [],
+    roadsMinor: [],
+    roadsMain: [],
+    roundabouts: [],
+  };
 
-/**
- * Chains separate segments back into single continuous lines/rings wherever their endpoints match exactly
- */
-function chainSegments(segments) {
-  const remaining = segments.map((s) => [...s]);
-  const chains = [];
+  const add = (layer, points) => {
+    const packed = encodePoints(points, bounds);
+    if (packed.length >= 4) layers[layer].push(packed);
+  };
+  const addArea = (layer, ring) => {
+    const clipped = clipPolygon(ring, bounds);
+    if (clipped.length < 3) return;
+    const area = signedAreaSquareMetres(clipped);
+    if (Math.abs(area) < MIN_AREA_SQUARE_METRES) return;
+    // The website fills all parks as one shape. If outlines ran in different
+    // directions, a lawn inside a park would become a hole in it.
+    if (area < 0) clipped.reverse();
+    // Simplify needs two distinct ends, so split the ring at its middle.
+    const middle = Math.floor(clipped.length / 2);
+    add(layer, [
+      ...simplify(clipped.slice(0, middle + 1), SIMPLIFY_METRES),
+      ...simplify([...clipped.slice(middle), clipped[0]], SIMPLIFY_METRES)
+        .slice(1, -1),
+    ]);
+  };
 
-  while (remaining.length > 0) {
-    let chain = remaining.shift();
-    let extended = true;
-    while (extended) {
-      extended = false;
-      for (let i = 0; i < remaining.length; i++) {
-        const seg = remaining[i];
-        const chainStart = chain[0];
-        const chainEnd = chain[chain.length - 1];
-        const segStart = seg[0];
-        const segEnd = seg[seg.length - 1];
-
-        if (pointsEqual(chainEnd, segStart)) {
-          chain = chain.concat(seg.slice(1));
-        } else if (pointsEqual(chainEnd, segEnd)) {
-          chain = chain.concat([...seg].reverse().slice(1));
-        } else if (pointsEqual(chainStart, segEnd)) {
-          chain = seg.slice(0, -1).concat(chain);
-        } else if (pointsEqual(chainStart, segStart)) {
-          chain = [...seg].reverse().slice(0, -1).concat(chain);
-        } else {
-          continue;
-        }
-        remaining.splice(i, 1);
-        extended = true;
-        break;
-      }
-    }
-    chains.push(chain);
+  const drawnWayIds = new Set();
+  for (const relation of relations) {
+    const { rings, wayIds } = getRelationRings(relation);
+    if (rings.length === 0) continue;
+    wayIds.forEach((id) => drawnWayIds.add(id));
+    const layer = isWater(relation.tags) ? "water" : "parks";
+    rings.forEach((ring) => addArea(layer, ring));
   }
 
-  return chains;
-}
+  // A roundabout is often mapped as several arcs, so join them before filling.
+  const roundaboutArcs = ways
+    .filter((way) => way.tags.junction === "roundabout")
+    .map((way) => toPoints(way.geometry));
+  chainSegments(roundaboutArcs)
+    .filter(isClosed)
+    .forEach((ring) => addArea("roundabouts", ring));
 
-function intersectLat(a, b, lat) {
-  const t = (lat - a[0]) / (b[0] - a[0]);
-  return [lat, a[1] + t * (b[1] - a[1])];
-}
+  for (const way of ways) {
+    const { tags } = way;
+    const points = toPoints(way.geometry);
 
-function intersectLng(a, b, lng) {
-  const t = (lng - a[1]) / (b[1] - a[1]);
-  return [a[0] + t * (b[0] - a[0]), lng];
-}
-
-/**
- * Way nodes outside bounding box return 'null' rather than being omitted
- * Concatenating across a null results in drawing spurious straight lines between two unrelated parts
- * of the way, so split the run instead
- */
-function splitOnNulls(geometry) {
-  const segments = [];
-  let current = [];
-
-  for (const pt of geometry) {
-    if (pt === null) {
-      if (current.length >= 2) segments.push(current);
-      current = [];
-    } else {
-      current.push([pt.lat, pt.lon]);
+    if (tags.highway) {
+      const layer = MAIN_ROADS.has(tags.highway) ? "roadsMain" : "roadsMinor";
+      clipLine(points, bounds).forEach((piece) =>
+        add(layer, simplify(piece, SIMPLIFY_METRES))
+      );
+    } else if (!drawnWayIds.has(way.id) && isClosed(points)) {
+      addArea(isWater(tags) ? "water" : "parks", points);
     }
   }
-  if (current.length >= 2) segments.push(current);
-
-  return segments;
+  return layers;
 }
 
-/**
- * Sutherland-Hodgman polygon clipping against an axis-aligned lat/lng
- * box: clips a ring down to just the closed shape actually inside "bounds", inserting
- * boundary-following edges wherever the ring crosses in or out.
- */
-function clipPolygonToBounds(ring, bounds) {
-  const edges = [
-    {
-      inside: (p) => p[1] >= bounds.minLng,
-      clip: (a, b) => intersectLng(a, b, bounds.minLng),
-    },
-    {
-      inside: (p) => p[1] <= bounds.maxLng,
-      clip: (a, b) => intersectLng(a, b, bounds.maxLng),
-    },
-    {
-      inside: (p) => p[0] >= bounds.minLat,
-      clip: (a, b) => intersectLat(a, b, bounds.minLat),
-    },
-    {
-      inside: (p) => p[0] <= bounds.maxLat,
-      clip: (a, b) => intersectLat(a, b, bounds.maxLat),
-    },
-  ];
-
-  let output = ring;
-  for (const edge of edges) {
-    const input = output;
-    output = [];
-    if (input.length === 0) break;
-
-    for (let i = 0; i < input.length; i++) {
-      const current = input[i];
-      const previous = input[(i - 1 + input.length) % input.length];
-      const currentInside = edge.inside(current);
-      const previousInside = edge.inside(previous);
-
-      if (currentInside) {
-        if (!previousInside) output.push(edge.clip(previous, current));
-        output.push(current);
-      } else if (previousInside) {
-        output.push(edge.clip(previous, current));
-      }
-    }
-  }
-  return output;
-}
-
-/**
- * Turns relation elements into filled polygons: chains each relation's
- * "outer" member ways into rings, then clips those rings to our bounding box.
- * "inner" members are deliberately skipped rather than turned into holes
- */
-function extractRelationPolygons(elements, bounds) {
-  const polygons = [];
-  const consumedWayIds = new Set();
-
-  for (const el of elements) {
-    if (el.type !== "relation" || !el.members) continue;
-    const tags = el.tags || {};
-    if (tags.natural !== "water" && tags.waterway !== "riverbank") continue;
-
-    const outerMembers = el.members.filter(
-      (m) => m.type === "way" && m.role === "outer" && m.geometry
-    );
-    for (const m of outerMembers) consumedWayIds.add(m.ref);
-
-    const outerWays = outerMembers.map((m) =>
-      m.geometry.map((pt) => [pt.lat, pt.lon])
-    );
-    if (outerWays.length === 0) continue;
-
-    for (const ring of chainSegments(outerWays)) {
-      if (!pointsEqual(ring[0], ring[ring.length - 1])) {
-        console.log(
-          `  relation ${el.id}: outer ring didn't fully close (${ring.length}-point open chain) - clipping it anyway`
-        );
-      }
-      const clipped = clipPolygonToBounds(ring, bounds);
-      if (clipped.length >= 3) {
-        polygons.push({ points: clipped });
-      }
-    }
-  }
-
-  return { polygons, consumedWayIds };
-}
-
-/**
- * Classifying plain-way elements into roads, water, parks. `skipWayIds`
- * excludes any way already covered by a relation polygon, to avoid
- * drawing the same water body twice.
- */
-function classifyFeatures(elements, skipWayIds) {
-  const roads = [];
-  const water = [];
-  const parks = [];
-
-  for (const el of elements) {
-    if (el.type !== "way" || !el.geometry) continue;
-    if (skipWayIds.has(el.id)) continue;
-
-    const tags = el.tags || {};
-    const segments = splitOnNulls(el.geometry);
-
-    for (const points of segments) {
-      if (tags.highway) {
-        roads.push({
-          highway: tags.highway,
-          isRoundabout: tags.junction === "roundabout",
-          points,
-        });
-      } else if (tags.natural === "water" || tags.waterway === "riverbank") {
-        water.push({ points });
-      } else if (
-        tags.leisure === "park" ||
-        tags.landuse === "grass" ||
-        tags.landuse === "forest"
-      ) {
-        parks.push({ points });
-      }
-    }
-  }
-
-  return { roads, water, parks };
-}
-
-/**
- * Reads and parses theatres.json, computes the bounding box, fetches
- * roads/parks/ponds and the riverbank relation as two separate Overpass
- * calls, classifies everything, and writes the result to mapData.json.
- */
 async function main() {
-  const theatresRaw = await fs.readFile(THEATRES_PATH, "utf-8");
-  const theatres = JSON.parse(theatresRaw);
-
-  const bounds = getPaddedBounds(theatres);
+  const theatres = JSON.parse(await fs.readFile(THEATRES_PATH, "utf-8"));
+  const bounds = getMapBounds(theatres);
   console.log("Fetching map data for bounds:", bounds);
 
-  console.log("Fetching roads, parks, and ponds...");
-  const featuresData = await runOverpassQuery(buildFeaturesQuery(bounds));
+  console.log("Fetching roads, parks and ponds...");
+  const ways = await runOverpassQuery("map-ways", waysQuery(bounds));
 
-  console.log("Fetching riverbank relation(s)...");
-  const riverbankData = await runOverpassQuery(buildRiverbankQuery(bounds));
-
-  const { polygons: riverbankPolygons, consumedWayIds } =
-    extractRelationPolygons(riverbankData.elements, bounds);
-  const { roads, water, parks } = classifyFeatures(
-    featuresData.elements,
-    consumedWayIds
+  console.log("Fetching the river and large parks...");
+  const relations = await runOverpassQuery(
+    "map-relations",
+    relationsQuery(bounds)
   );
 
-  const output = {
-    bounds,
-    roads,
-    water: [...water, ...riverbankPolygons],
-    parks,
-  };
-  await fs.writeFile(OUTPUT_PATH, JSON.stringify(output));
-  console.log(
-    `Saved ${roads.length} roads, ${
-      water.length + riverbankPolygons.length
-    } water features (${riverbankPolygons.length} from relations), ${
-      parks.length
-    } parks.`
+  console.log("Fetching gardens and playing fields...");
+  const gardens = await runOverpassQuery("map-gardens", gardensQuery(bounds));
+
+  // The queries overlap a little, so keep each shape once.
+  const byId = new Map(
+    [ways, relations, gardens]
+      .flatMap((reply) => reply.elements)
+      .map((element) => [`${element.type} ${element.id}`, element])
   );
+  const elements = [...byId.values()];
+  const layers = buildLayers(
+    elements.filter((element) => element.type === "way"),
+    elements.filter((element) => element.type === "relation"),
+    bounds
+  );
+  for (const [name, shapes] of Object.entries(layers)) {
+    if (shapes.length === 0) {
+      throw new Error(`Overpass returned no usable ${name}`);
+    }
+  }
+
+  await fs.writeFile(OUTPUT_PATH, JSON.stringify({ bounds, layers }));
+  const counts = Object.entries(layers).map(([k, v]) => `${v.length} ${k}`);
+  console.log(`Saved ${counts.join(", ")}.`);
 }
 
-main();
+runFetchScript(main, "fetch-map-data");
