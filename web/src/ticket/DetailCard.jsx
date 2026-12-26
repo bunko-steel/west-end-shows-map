@@ -1,3 +1,5 @@
+import "./ticket.css";
+
 // Deterministic string hash for theatre id
 function hashSeed(str) {
   let hash = 0;
@@ -48,269 +50,81 @@ function locationLine(theatre) {
   return text || null;
 }
 
-const fieldLabelStyle = {
-  display: "block",
-  fontFamily: "var(--mono)",
-  fontSize: "8.5px",
-  letterSpacing: "1px",
-  opacity: 0.65,
-  whiteSpace: "nowrap",
-  flexShrink: 0,
-};
+// Longer than any real title: usually a note, such as a closure notice.
+const LONG_HEADLINE = 50;
 
-const fieldValueStyle = {
-  display: "block",
-  fontFamily: "var(--mono)",
-  fontSize: "11px",
-  marginTop: "2px",
-  whiteSpace: "nowrap",
-};
-
-const dashedRule = {
-  border: "none",
-  borderTop: "1px dashed var(--ink)",
-  opacity: 0.5,
-  margin: "10px 0",
-};
+function formatDate(isoDate) {
+  if (!isoDate) return "Unknown";
+  return new Date(isoDate).toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 function DetailCard({ theatre, onClose, lastUpdated }) {
   const isPlaying = Boolean(theatre.showName);
   const headline = theatre.showName || theatre.name;
-  const subline = isPlaying ? theatre.name : null;
   const location = locationLine(theatre);
 
-  const updatedLabel = lastUpdated
-    ? new Date(lastUpdated)
-        .toLocaleDateString("en-GB", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        })
-        .toUpperCase()
-    : "—";
-
   return (
-    <div
-      style={{
-        display: "flex",
-        boxSizing: "border-box",
-        width: "100%",
-        background: "var(--cream)",
-        color: "var(--ink)",
-        border: "2px solid var(--ink)",
-        boxShadow: "0 10px 24px rgba(0, 0, 0, 0.4)",
-        position: "relative",
-        fontFamily: "var(--font-body)",
-        overflow: "hidden",
-      }}
-    >
-      {/* Accent spine along the left edge */}
-      <div
-        style={{
-          width: "8px",
-          flexShrink: 0,
-          background: "var(--curtain-red)",
-        }}
-      />
-
-      {/* Main stub that has the actual information on it */}
-      <div
-        style={{
-          flex: 1,
-          minWidth: 0,
-          padding: "12px 14px",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between" }}>
-          <span style={fieldLabelStyle}>
-            STUB
-            <span style={fieldValueStyle}>{theatre.id.toUpperCase()}</span>
-          </span>
-          <span
-            style={{
-              ...fieldLabelStyle,
-              textAlign: "right",
-              color: isPlaying ? "var(--curtain-red)" : "var(--brass)",
-              fontWeight: 700,
-              opacity: 1,
-            }}
-          >
-            {isPlaying ? "NOW PLAYING" : "CHECK LISTINGS"}
-          </span>
-        </div>
-
-        <hr style={dashedRule} />
-
-        <div style={{ textAlign: "center" }}>
-          <div
-            style={{
-              fontFamily: "var(--font-display)",
-              fontSize: "21px",
-              lineHeight: 1.15,
-              textTransform: "uppercase",
-              letterSpacing: "0.02em",
-            }}
-          >
-            {headline}
+    <article className="ticket">
+      <div className="ticket-main">
+        <div className="ticket-row">
+          <div className="ticket-field is-id">
+            Stub
+            <strong>{theatre.id}</strong>
           </div>
-          {subline && (
-            <div
-              style={{
-                fontFamily: "var(--mono)",
-                fontSize: "10.5px",
-                letterSpacing: "1px",
-                marginTop: "5px",
-                textTransform: "uppercase",
-              }}
-            >
-              {subline}
-            </div>
-          )}
-          {location && (
-            <div
-              style={{
-                fontFamily: "var(--mono)",
-                fontSize: "10px",
-                marginTop: subline ? "1px" : "5px",
-                opacity: 0.75,
-                textTransform: "uppercase",
-                letterSpacing: "0.5px",
-              }}
-            >
-              {location}
-            </div>
-          )}
+          <strong
+            className={`ticket-status ${isPlaying ? "" : "needs-checking"}`}
+          >
+            {isPlaying ? "Now playing" : "Check listings"}
+          </strong>
+        </div>
+
+        <div className="ticket-show">
+          <h2 className={headline.length > LONG_HEADLINE ? "is-long" : ""}>
+            {headline}
+          </h2>
+          {isPlaying && <p className="ticket-venue">{theatre.name}</p>}
+          {location && <p>{location}</p>}
           {!isPlaying && (
-            <div
-              style={{
-                fontFamily: "var(--font-body)",
-                fontStyle: "italic",
-                fontSize: "12.5px",
-                marginTop: "8px",
-                opacity: 0.85,
-              }}
-            >
-              No current production listed on this theatre's Wikipedia page.
-            </div>
+            <p className="ticket-note">
+              No current production listed on this theatre’s Wikipedia page.
+            </p>
           )}
         </div>
 
-        <hr style={dashedRule} />
-
-        <div style={{ display: "flex", justifyContent: "space-between" }}>
-          <span style={fieldLabelStyle}>
-            LISTINGS UPDATED
-            <span style={fieldValueStyle}>{updatedLabel}</span>
-          </span>
-          <span style={{ ...fieldLabelStyle, textAlign: "right" }}>
-            SOURCE
-            <span style={fieldValueStyle}>WIKIPEDIA</span>
-          </span>
+        <div className="ticket-row">
+          <div className="ticket-field">
+            Listings updated
+            <strong>{formatDate(lastUpdated)}</strong>
+          </div>
+          <div className="ticket-field">
+            Source
+            <strong>Wikipedia</strong>
+          </div>
         </div>
       </div>
 
-      {/* Perforation between the main stub and the torn-off ticket edge */}
-      <div
-        style={{
-          borderLeft: "2px dashed var(--ink)",
-          opacity: 0.5,
-        }}
-      />
-
-      {/* Torn-off edge */}
-      <div
-        style={{
-          width: "84px",
-          flexShrink: 0,
-          background: "var(--curtain-red)",
-          padding: "6px",
-          minHeight: "240px",
-          boxSizing: "border-box",
-        }}
-      >
-        <div
-          style={{
-            height: "100%",
-            border: "1px solid var(--cream)",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "14px",
-            padding: "10px 0",
-            boxSizing: "border-box",
-          }}
-        >
-          <span
-            style={{
-              fontFamily: "var(--mono)",
-              fontSize: "8px",
-              letterSpacing: "1.5px",
-              color: "var(--cream)",
-              opacity: 0.85,
-            }}
-          >
-            ADMIT ONE
-          </span>
-
-          {/* Fixed-size box */}
-          <div
-            style={{
-              width: "20px",
-              height: "130px",
-              flexShrink: 0,
-              position: "relative",
-            }}
-          >
-            <span
-              style={{
-                position: "absolute",
-                top: "50%",
-                left: "50%",
-                transform: "translate(-50%, -50%) rotate(-90deg)",
-                whiteSpace: "nowrap",
-                fontFamily: "var(--font-display)",
-                fontSize: "15px",
-                letterSpacing: "3px",
-                color: "var(--cream)",
-              }}
-            >
-              WEST END
-            </span>
-          </div>
-
+      {/* Torn-off edge, purely decorative */}
+      <div className="ticket-stub" aria-hidden="true">
+        <div className="ticket-stub-frame">
+          <span>Admit one</span>
+          <span className="ticket-stub-name">West End</span>
           <DecorativeBarcode seed={theatre.id} width={48} height={34} />
         </div>
       </div>
 
       <button
+        type="button"
+        className="ticket-close"
         onClick={onClose}
         aria-label="Close"
-        style={{
-          position: "absolute",
-          top: "6px",
-          right: "6px",
-          width: "20px",
-          height: "20px",
-          borderRadius: "50%",
-          background: "var(--cream)",
-          border: "1.5px solid var(--ink)",
-          color: "var(--ink)",
-          cursor: "pointer",
-          fontSize: "12px",
-          lineHeight: 1,
-          padding: 0,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
       >
-        ×
+        <span>×</span>
       </button>
-    </div>
+    </article>
   );
 }
 

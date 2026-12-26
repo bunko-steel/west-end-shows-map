@@ -1,5 +1,6 @@
-import { createContext, useContext, useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import { themes, defaultThemeId } from "./themes";
+import { ThemeContext } from "./useTheme";
 
 const STORAGE_KEY = "west-end-theme";
 
@@ -13,35 +14,28 @@ function readStoredThemeId() {
   }
 }
 
-const ThemeContext = createContext(null);
-
 export function ThemeProvider({ children }) {
   const [themeId, setThemeId] = useState(readStoredThemeId);
 
   // useLayoutEffect so the variables are applied before the browser paints
   useLayoutEffect(() => {
-    const theme = themes[themeId] ?? themes[defaultThemeId];
     const root = document.documentElement;
-    for (const [property, value] of Object.entries(theme.colors)) {
-      // Overrides defaults in index.css
+    for (const [property, value] of Object.entries(themes[themeId].colors)) {
       root.style.setProperty(property, value);
     }
     try {
       localStorage.setItem(STORAGE_KEY, themeId);
-    } catch {}
+    } catch {
+      // Private browsing can block storage. The theme still works this visit.
+    }
   }, [themeId]);
 
-  return (
-    <ThemeContext.Provider value={{ themeId, setThemeId }}>
-      {children}
-    </ThemeContext.Provider>
+  const value = useMemo(
+    () => ({ themeId, theme: themes[themeId], setThemeId }),
+    [themeId]
   );
-}
 
-export function useTheme() {
-  const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error("useTheme must be used within a ThemeProvider");
-  }
-  return context;
+  return (
+    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
+  );
 }

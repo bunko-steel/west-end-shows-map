@@ -1,5 +1,8 @@
 /**
  * Named colour schemes for the map.
+ *
+ * The "-text" colours are for small text, and for surfaces behind small text.
+ * They are the same hue as their partner, dark enough to read comfortably.
  */
 export const themes = {
   classic: {
@@ -11,6 +14,8 @@ export const themes = {
       "--water": "#9fc1c6",
       "--park": "#9cb68c",
       "--curtain-red": "#8c1d2b",
+      "--curtain-red-text": "#8c1d2b",
+      "--brass-text": "#7d5721",
       "--cream": "#ede3cc",
     },
     opacity: {
@@ -31,7 +36,9 @@ export const themes = {
       "--water": "#3e7cb1",
       "--park": "#3e8859",
       "--curtain-red": "#d64a2e",
-      "--cream": "#f7ecd6",
+      "--curtain-red-text": "#b83d24",
+      "--brass-text": "#8f5615",
+      "--cream": "#f7eed6",
     },
     opacity: {
       water: 0.85,
