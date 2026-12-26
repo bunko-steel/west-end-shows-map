@@ -13,9 +13,8 @@ const HALF_MARKER = MARKER_SIZE / 2;
 const toDegrees = (radians) => (radians * 180) / Math.PI;
 
 function describe(theatre) {
-  return theatre.showName
-    ? `${theatre.name}, listed show: ${theatre.showName}`
-    : `${theatre.name}, check listings`;
+  const { name, showName, status } = theatre;
+  return `${name}, ${showName ?? status ?? "no show listed"}`;
 }
 
 function MapOverlay({

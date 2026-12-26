@@ -27,6 +27,9 @@ npm run dev -w web
 Other commands and the project's rules are in [CLAUDE.md](CLAUDE.md).
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+Theatre photos are from Wikimedia Commons, each under its own licence: see the
+site's credits page or `data/photos.json`. Photos under CC BY-SA, including the
+resized copies in `data/photos/`, stay under CC BY-SA.
 
 Link: https://west-end-shows-map-web.vercel.app
 

@@ -2,10 +2,13 @@ import { expect, test } from "@playwright/test";
 import {
   expectCovered,
   getCamera,
+  getCentre,
   nextFrame,
   openCard,
   openMap,
+  project,
   saveScreenshot,
+  theatres,
 } from "./helpers";
 
 const drawerButton = (page, expanded) =>
@@ -28,7 +31,7 @@ test("dragging the map or rope never selects text", async ({ page }) => {
   await openCard(page);
   const selected = () => page.evaluate(() => String(getSelection()));
 
-  await page.mouse.move(700, 600);
+  await page.mouse.move(980, 560); // on the map, beside the card
   await page.mouse.down();
   await page.mouse.move(200, 650, { steps: 8 }); // passes over the card
   await page.mouse.up();
@@ -219,6 +222,33 @@ test("canvas follows theme changes and browser zoom", async ({ page }) => {
     await page.waitForTimeout(700); // the drawer's bounce
     return page.screenshot({ clip: { x: 0, y: 200, width: 900, height: 560 } });
   };
+  // Chrome doesn't always smooth a marker's edges the same way twice, so this
+  // counts only pixels that changed by enough to see.
+  const changedPixels = (before, after) =>
+    page.evaluate(
+      async (images) => {
+        const [a, b] = await Promise.all(
+          images.map(async (base64) => {
+            const image = new Image();
+            image.src = `data:image/png;base64,${base64}`;
+            await image.decode();
+            const { width, height } = image;
+            const context = new OffscreenCanvas(width, height).getContext("2d");
+            context.drawImage(image, 0, 0);
+            return context.getImageData(0, 0, width, height).data;
+          })
+        );
+        let count = 0;
+        for (let i = 0; i < a.length; i += 4) {
+          const isVisible = [0, 1, 2].some(
+            (channel) => Math.abs(a[i + channel] - b[i + channel]) > 80
+          );
+          if (isVisible) count++;
+        }
+        return count;
+      },
+      [before, after].map((image) => image.toString("base64"))
+    );
   // How many pixels are filled with the theme's current park colour?
   const parkPixels = () =>
     page.evaluate(() => {
@@ -241,18 +271,21 @@ test("canvas follows theme changes and browser zoom", async ({ page }) => {
       return count;
     });
   await drawerButton(page, false).click();
+  const choose = (name) => page.getByRole("radio", { name }).check();
+  await choose("Classic Playbill");
   const classic = await look();
-  await page.getByRole("button", { name: "Mosaic Marquee palette" }).click();
+  await choose("Mosaic Marquee");
   // Clicking while the drawer is still opening must not shift its contents.
   const scrolled = page.locator(".drawer-reveal, .drawer-box");
   expect(await scrolled.evaluateAll((all) => all.map((el) => el.scrollTop)))
     .toEqual([0, 0]);
-  expect((await look()).equals(classic), "still Classic").toBe(false);
+  expect(await changedPixels(classic, await look()), "still Classic")
+    .toBeGreaterThan(10000);
   await saveScreenshot(page, "mosaic-theme");
-  await page.getByRole("button", { name: "Classic Playbill palette" }).click();
+  await choose("Classic Playbill");
   const back = await look();
-  expect(back.equals(classic), "back to Classic").toBe(true);
-  await page.getByRole("button", { name: "Mosaic Marquee palette" }).click();
+  expect(await changedPixels(classic, back), "back to Classic").toBe(0);
+  await choose("Mosaic Marquee");
   await nextFrame(page);
   expect(await parkPixels()).toBeGreaterThan(1000);
 
@@ -278,8 +311,29 @@ test("a failed load explains itself and can be retried", async ({ page }) => {
   await page.route("**/mapData-*.json", (route) => route.abort());
   await page.goto("/");
   await expect(page.getByText("The streets couldn’t load.")).toBeVisible();
-  await saveScreenshot(page, "load-failed");
   await openCard(page); // theatres still work
+  // The message and its button stay clear of everything else.
+  for (const [width, height] of [[844, 390], [390, 844], [1024, 768]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(350); // the card's slide
+    const overlaps = await page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const note = box(".map-note");
+      return [".map-card", ".drawer-box", ".tassel", ".map-title"].filter((s) => {
+        const b = box(s);
+        const isHidden = getComputedStyle(document.querySelector(s)).opacity === "0";
+        return (
+          !isHidden &&
+          note.left < b.right &&
+          b.left < note.right &&
+          note.top < b.bottom &&
+          b.top < note.bottom
+        );
+      });
+    });
+    expect(overlaps, `${width}x${height}`).toEqual([]);
+    await saveScreenshot(page, `load-failed-${width}x${height}`);
+  }
   expect((await getCamera(page)).view.k).toBeGreaterThan(0);
 
   await page.unroute("**/mapData-*.json");
@@ -287,4 +341,111 @@ test("a failed load explains itself and can be retried", async ({ page }) => {
   await expect(page.locator(".map-base.is-ready")).toBeAttached();
   await nextFrame(page);
   await expectCovered(page, "after retrying");
+});
+
+/** Every open ticket's theatre, once the map has stopped moving. */
+async function expectTheatreInView(page, theatre, where) {
+  const spot = async () => {
+    const { view } = await getCamera(page);
+    const { x, y } = project(theatre);
+    return { x: x * view.k + view.x, y: y * view.k + view.y };
+  };
+  await expect(async () => {
+    const before = await spot();
+    await nextFrame(page);
+    expect(await spot()).toEqual(before);
+    const covered = await page.locator(".map-card").evaluate((el, { x, y }) => {
+      const right = el.offsetLeft + el.offsetWidth;
+      const bottom = el.offsetTop + el.offsetHeight;
+      const gap = 20; // the ring round the chosen marker
+      return (
+        x > el.offsetLeft - gap &&
+        x < right + gap &&
+        y > el.offsetTop - gap &&
+        y < bottom + gap
+      );
+    }, before);
+    const { width, height } = page.viewportSize();
+    const isOnScreen =
+      before.x > 0 && before.x < width && before.y > 0 && before.y < height;
+    expect({ covered, isOnScreen }, where).toEqual({
+      covered: false,
+      isOnScreen: true,
+    });
+  }).toPass({ timeout: 4000 });
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [360, 640],
+  [844, 390],
+  [1024, 768],
+  [1280, 800],
+  [1920, 500],
+  [3440, 1440],
+]) {
+  test(`${width}x${height}: a ticket never hides its own theatre`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openMap(page);
+    for (const theatre of theatres) {
+      // From the opening view, or for the two near Victoria that are outside
+      // it, with them in the middle.
+      await page.evaluate(({ x, y }) => {
+        window.__home ??= window.__mapCamera.getState();
+        const { view, size } = window.__home;
+        const [left, top] = [x * view.k + view.x, y * view.k + view.y];
+        const isOnScreen =
+          left > 0 && left < size.width && top > 0 && top < size.height;
+        const centre = {
+          x: (size.width / 2 - view.x) / view.k,
+          y: (size.height / 2 - view.y) / view.k,
+        };
+        window.__mapCamera.show(isOnScreen ? centre : { x, y }, view.k);
+      }, project(theatre));
+      await page
+        .getByRole("button", { name: new RegExp(`^${theatre.name},`) })
+        .locator(".theatre-tap")
+        .dispatchEvent("click");
+      await expectTheatreInView(page, theatre, theatre.name);
+      await expectCovered(page, theatre.name);
+      await page.locator(".ticket-close").dispatchEvent("click");
+    }
+  });
+}
+
+test("the map glides for a ticket, gives way to a drag, and copes with turning", async ({
+  page,
+}) => {
+  await openMap(page);
+  const trafalgar = theatres.find((t) => t.name === "Trafalgar Theatre");
+  const marker = page
+    .getByRole("button", { name: /^Trafalgar Theatre/ })
+    .locator(".theatre-tap");
+  await marker.dispatchEvent("click");
+  await expectTheatreInView(page, trafalgar, "after opening");
+  const opened = await getCentre(page);
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expectTheatreInView(page, trafalgar, "on its side");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectTheatreInView(page, trafalgar, "upright");
+  await expectCovered(page, "upright");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const back = await getCentre(page);
+  for (const key of ["x", "y", "k"]) {
+    expect(back[key], "same place once back").toBeCloseTo(opened[key], 1);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // A drag moves it freely, even back under the ticket.
+  await page.mouse.move(200, 200);
+  await page.mouse.down();
+  await page.mouse.move(200, 420, { steps: 6 });
+  const held = await getCentre(page);
+  await page.waitForTimeout(600);
+  expect(await getCentre(page)).toEqual(held);
+  await page.mouse.up();
 });

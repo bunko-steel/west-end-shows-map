@@ -3,9 +3,10 @@ import ThemeSwitcher from "./ThemeSwitcher";
 import CurtainTassel from "./CurtainTassel";
 import "./drawer.css";
 
-// How far open (as a fraction of the panel's full height) you need to drag
-// before letting go snaps it open instead of closed.
-const PULL_OPEN_FRACTION = 0.4;
+// How far you need to pull, in pixels, before letting go opens or closes the
+// drawer instead of springing back. A distance, not a share of the panel, so
+// the rope feels the same however much is inside.
+const PULL_DISTANCE = 40;
 
 /**
  * One layout for every screen: drawer.css moves and resizes it. Keeping the
@@ -54,7 +55,9 @@ function FunctionsDrawer() {
   }, []);
   const handlePullEnd = useCallback(() => {
     const { height, panelHeight } = latestRef.current;
-    setIsOpen(height > panelHeight * PULL_OPEN_FRACTION);
+    setIsOpen((wasOpen) =>
+      wasOpen ? panelHeight - height < PULL_DISTANCE : height > PULL_DISTANCE
+    );
     setDragHeight(null);
   }, []);
 

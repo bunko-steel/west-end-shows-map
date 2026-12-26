@@ -54,6 +54,84 @@ export function viewFromCentre(centre, k, size) {
   );
 }
 
+// Room for a marker's ring and name, which can be centred below it.
+const CLEARANCE = { side: 90, above: 40 };
+const NO_GAP = { side: 0, above: 0 };
+
+const toScreen = (point, { x, y, k }) => ({
+  x: point.x * k + x,
+  y: point.y * k + y,
+});
+
+const isUnder = ({ x, y }, box, gap) =>
+  x > box.left - gap.side &&
+  x < box.right + gap.side &&
+  y > box.top - gap.above &&
+  y < box.bottom + gap.above;
+
+/** Whether a world point is on screen and not under a box (the open ticket). */
+export function isInSight(point, box, view, size) {
+  const { x, y } = toScreen(point, view);
+  const isOnScreen = x > 0 && x < size.width && y > 0 && y < size.height;
+  return isOnScreen && !isUnder({ x, y }, box, NO_GAP);
+}
+
+/** Pans just enough to bring a world point inside the given margins. */
+export function panInside(point, margins, view, size) {
+  const { x, y } = toScreen(point, view);
+  const right = size.width - margins.right;
+  const bottom = size.height - margins.bottom;
+  const dx = Math.max(margins.left - x, Math.min(right - x, 0));
+  const dy = Math.max(margins.top - y, Math.min(bottom - y, 0));
+  if (dx === 0 && dy === 0) return view;
+  return constrainView({ k: view.k, x: view.x + dx, y: view.y + dy }, size);
+}
+
+/**
+ * The shortest pan that brings a world point out from under a box: upwards, or
+ * to whichever side has room. Returns the same view if it is already clear.
+ * A point near the map's bottom edge may have too little map below it to go up
+ * far enough. Then this also zooms in, by just enough to make room.
+ */
+export function panClearOf(point, box, margins, view, size) {
+  const from = toScreen(point, view);
+  if (!isUnder(from, box, CLEARANCE)) return view;
+
+  const pans = [
+    { dx: 0, dy: box.top - CLEARANCE.above - from.y },
+    { dx: box.right + CLEARANCE.side - from.x, dy: 0 },
+    { dx: box.left - CLEARANCE.side - from.x, dy: 0 },
+  ].map(({ dx, dy }) => {
+    const next = constrainView(
+      { k: view.k, x: view.x + dx, y: view.y + dy },
+      size
+    );
+    const to = toScreen(point, next);
+    return {
+      next,
+      distance: Math.hypot(to.x - from.x, to.y - from.y),
+      isClear:
+        // Half a pixel's grace, for rounding
+        Math.hypot(to.x - from.x - dx, to.y - from.y - dy) < 0.5 &&
+        to.x >= margins.left - 0.5 &&
+        to.x <= size.width - margins.right + 0.5 &&
+        to.y >= margins.top - 0.5,
+    };
+  });
+  const clear = pans
+    .filter((pan) => pan.isClear)
+    .sort((a, b) => a.distance - b.distance);
+  if (clear.length > 0) return clear[0].next;
+
+  const y = box.top - CLEARANCE.above;
+  const k = clamp(
+    (size.height - y) / (world.height - point.y),
+    view.k,
+    getScaleLimits(size).max
+  );
+  return constrainView({ k, x: from.x - point.x * k, y: y - point.y * k }, size);
+}
+
 // Room for the title and drawer (above, or above and below on phones).
 const BOX_MARGINS = { top: 76, bottom: 60, sides: 0.075 };
 

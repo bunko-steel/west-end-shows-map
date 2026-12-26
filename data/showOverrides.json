@@ -1,0 +1,49 @@
+{
+  "about": "Corrections made by hand, used by scraper/scrapeShows.js. 'types' is keyed by the exact show name and replaces what the scraper found. 'statuses' is keyed by theatre id and only appears while that theatre has no show listed. Always give a reason and a source.",
+  "types": {
+    "Harry Potter and the Cursed Child": {
+      "type": "PLAY",
+      "reason": "Wikipedia calls it a play. Wikidata wrongly lists it as a musical.",
+      "source": "https://en.wikipedia.org/wiki/Harry_Potter_and_the_Cursed_Child",
+      "checked": "2026-12-26"
+    },
+    "Jesus Christ Superstar": {
+      "type": "MUSICAL",
+      "reason": "A rock opera, which Wikipedia files under West End musicals. Wikidata lists it as an opera.",
+      "source": "https://en.wikipedia.org/wiki/Jesus_Christ_Superstar",
+      "checked": "2026-12-26"
+    },
+    "Cinderella": {
+      "type": "OTHER",
+      "reason": "The Palladium's Christmas pantomime, 5 December 2026 to 10 January 2027. Wikipedia's link goes to the folk tale.",
+      "source": "https://en.wikipedia.org/wiki/London_Palladium",
+      "checked": "2026-12-26"
+    },
+    "Derren Brown: Only Human": {
+      "type": "OTHER",
+      "reason": "A live magic and mentalism show.",
+      "source": "https://officiallondontheatre.com/show/derren-brown-only-human-111474491/",
+      "checked": "2026-12-26"
+    },
+    "Bill Bailey: Vaudevillean": {
+      "type": "OTHER",
+      "reason": "A live comedy show.",
+      "source": "https://officiallondontheatre.com/show/bill-bailey-vaudevillean-111470391/",
+      "checked": "2026-12-26"
+    }
+  },
+  "statuses": {
+    "arts-theatre": {
+      "status": "Closed for a two-year rebuild",
+      "reason": "Closed in January 2026 for about two years.",
+      "source": "https://en.wikipedia.org/wiki/Arts_Theatre",
+      "checked": "2026-12-26"
+    },
+    "peacock-theatre": {
+      "status": "Closed in March 2026 for repairs",
+      "reason": "Closed for essential building works. No reopening date was found.",
+      "source": "https://en.wikipedia.org/wiki/Peacock_Theatre",
+      "checked": "2026-12-26"
+    }
+  }
+}

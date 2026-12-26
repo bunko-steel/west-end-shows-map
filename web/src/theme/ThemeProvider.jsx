@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useState } from "react";
-import { themes, defaultThemeId } from "./themes";
+import { applyTheme, defaultThemeId, themes } from "./themes";
 import { ThemeContext } from "./useTheme";
 
 const STORAGE_KEY = "west-end-theme";
@@ -19,10 +19,7 @@ export function ThemeProvider({ children }) {
 
   // useLayoutEffect so the variables are applied before the browser paints
   useLayoutEffect(() => {
-    const root = document.documentElement;
-    for (const [property, value] of Object.entries(themes[themeId].colors)) {
-      root.style.setProperty(property, value);
-    }
+    applyTheme(themes[themeId]);
     try {
       localStorage.setItem(STORAGE_KEY, themeId);
     } catch {

@@ -6,7 +6,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getTheatresWithShows, lastUpdated } from "../shared/theatres";
+import { lastUpdated, theatres as listings } from "../shared/theatres";
 import DetailCard from "../ticket/DetailCard";
 import FunctionsDrawer from "../drawer/FunctionsDrawer";
 import { useTheme } from "../theme/useTheme";
@@ -21,13 +21,23 @@ import { project } from "./projection";
 import "./map.css";
 
 const theatres = withIsolation(
-  getTheatresWithShows().map((t) => ({ ...t, ...project(t.lat, t.lng) }))
+  listings.map((t) => ({ ...t, ...project(t.lat, t.lng) }))
 );
 const initialBox = getCoreBox(theatres);
 const NO_STATIONS = [];
 
 // Keeps a keyboard-focused theatre clear of the frame, title and drawer.
 const FOCUS_MARGINS = { top: 90, right: 90, bottom: 90, left: 90 };
+
+/** Where an element comes to rest, ignoring any animation it is part way through. */
+function getLayoutBox({ offsetLeft, offsetTop, offsetWidth, offsetHeight }) {
+  return {
+    left: offsetLeft,
+    top: offsetTop,
+    right: offsetLeft + offsetWidth,
+    bottom: offsetTop + offsetHeight,
+  };
+}
 
 function MapView() {
   const { theme } = useTheme();
@@ -60,7 +70,13 @@ function MapView() {
             view,
             size
           );
-          drawTubeLines(tubeRef.current, scene.geometry, view, size);
+          drawTubeLines(
+            tubeRef.current,
+            scene.geometry,
+            scene.theme,
+            view,
+            size
+          );
         }
         overlayRef.current.draw(view);
       },
@@ -76,6 +92,16 @@ function MapView() {
     cameraRef.current.redraw();
   }, [geometry, theme]);
 
+  // Opening a ticket moves the map if the ticket would hide its theatre.
+  useEffect(() => {
+    if (!selectedId) return;
+    return cameraRef.current.keepInSight(
+      theatres.find((t) => t.id === selectedId),
+      () => getLayoutBox(cardRef.current),
+      FOCUS_MARGINS
+    );
+  }, [selectedId]);
+
   const handleSelect = useCallback((id) => setSelection({ id, isOpen: true }), []);
 
   const handleClose = () => {
@@ -87,7 +113,10 @@ function MapView() {
   };
 
   const handleKeyboardFocus = useCallback((theatre) => {
-    cameraRef.current.reveal(theatre, FOCUS_MARGINS);
+    const camera = cameraRef.current;
+    camera.reveal(theatre, FOCUS_MARGINS);
+    const card = cardRef.current;
+    if (!card.inert) camera.uncover(theatre, getLayoutBox(card), FOCUS_MARGINS);
   }, []);
 
   return (
@@ -97,7 +126,7 @@ function MapView() {
     >
       <div className={`map-base ${geometry ? "is-ready" : ""}`}>
         <canvas ref={streetsRef} />
-        <canvas ref={tubeRef} style={{ opacity: theme.opacity.tubeLine }} />
+        <canvas ref={tubeRef} />
       </div>
       <svg
         ref={svgRef}
@@ -125,7 +154,8 @@ function MapView() {
           rel="noreferrer"
         >
           OpenStreetMap
-        </a>
+        </a>{" "}
+        · <a href="/credits.html">Photo credits</a>
       </p>
       <h1 className="map-title">THE WEST END</h1>
       <MapStatus status={status} onRetry={retry} />

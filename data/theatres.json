@@ -2,7 +2,7 @@
   {
     "id": "lyceum",
     "name": "Lyceum Theatre",
-    "address": "Lyceum Theatre, London",
+    "address": "Wellington Street, London",
     "lat": 51.511556,
     "lng": -0.11975,
     "wikipediaTitle": "Lyceum Theatre, London"
@@ -10,7 +10,7 @@
   {
     "id": "palace",
     "name": "Palace Theatre",
-    "address": "Palace Theatre, London",
+    "address": "Shaftesbury Avenue, London",
     "lat": 51.51305556,
     "lng": -0.12972222,
     "wikipediaTitle": "Palace Theatre, London"
@@ -50,7 +50,7 @@
   {
     "id": "shaftesbury",
     "name": "Shaftesbury Theatre",
-    "address": "Shaftesbury Theatre, London",
+    "address": "Shaftesbury Avenue, London",
     "lat": 51.51611111,
     "lng": -0.12583333,
     "wikipediaTitle": "Shaftesbury Theatre"
@@ -218,7 +218,7 @@
   {
     "id": "apollo-victoria-theatre",
     "name": "Apollo Victoria Theatre",
-    "address": null,
+    "address": "Wilton Road, London",
     "lat": 51.4956,
     "lng": -0.1427,
     "wikipediaTitle": "Apollo Victoria Theatre"
@@ -226,7 +226,7 @@
   {
     "id": "arts-theatre",
     "name": "Arts Theatre",
-    "address": null,
+    "address": "Great Newport Street, London",
     "lat": 51.511944,
     "lng": -0.1275,
     "wikipediaTitle": "Arts Theatre"
@@ -234,7 +234,7 @@
   {
     "id": "cambridge-theatre",
     "name": "Cambridge Theatre",
-    "address": null,
+    "address": "Earlham Street, Seven Dials, London",
     "lat": 51.51364,
     "lng": -0.12653,
     "wikipediaTitle": "Cambridge Theatre"
@@ -242,7 +242,7 @@
   {
     "id": "fortune-theatre",
     "name": "Fortune Theatre",
-    "address": null,
+    "address": "Russell Street, London",
     "lat": 51.513,
     "lng": -0.121,
     "wikipediaTitle": "Fortune Theatre"
@@ -250,7 +250,7 @@
   {
     "id": "harold-pinter-theatre",
     "name": "Harold Pinter Theatre",
-    "address": null,
+    "address": "Panton Street, London",
     "lat": 51.50944444,
     "lng": -0.13166667,
     "wikipediaTitle": "Harold Pinter Theatre"
@@ -258,7 +258,7 @@
   {
     "id": "london-coliseum",
     "name": "London Coliseum",
-    "address": null,
+    "address": "St Martin's Lane, London",
     "lat": 51.509722,
     "lng": -0.126389,
     "wikipediaTitle": "London Coliseum"
@@ -266,7 +266,7 @@
   {
     "id": "novello-theatre",
     "name": "Novello Theatre",
-    "address": null,
+    "address": "Aldwych, London",
     "lat": 51.512306,
     "lng": -0.11925,
     "wikipediaTitle": "Novello Theatre"
@@ -274,7 +274,7 @@
   {
     "id": "peacock-theatre",
     "name": "Peacock Theatre",
-    "address": null,
+    "address": "Portugal Street, London",
     "lat": 51.514444,
     "lng": -0.118056,
     "wikipediaTitle": "Peacock Theatre"
@@ -282,7 +282,7 @@
   {
     "id": "piccadilly-theatre",
     "name": "Piccadilly Theatre",
-    "address": null,
+    "address": "Denman Street, London",
     "lat": 51.510611,
     "lng": -0.134194,
     "wikipediaTitle": "Piccadilly Theatre"
@@ -290,7 +290,7 @@
   {
     "id": "playhouse-theatre",
     "name": "Playhouse Theatre",
-    "address": null,
+    "address": "Craven Street, London",
     "lat": 51.506944,
     "lng": -0.123611,
     "wikipediaTitle": "Playhouse Theatre"
@@ -298,7 +298,7 @@
   {
     "id": "prince-edward-theatre",
     "name": "Prince Edward Theatre",
-    "address": null,
+    "address": "Old Compton Street, London",
     "lat": 51.51361111,
     "lng": -0.13083333,
     "wikipediaTitle": "Prince Edward Theatre"
@@ -306,7 +306,7 @@
   {
     "id": "royal-opera-house",
     "name": "Royal Opera House",
-    "address": null,
+    "address": "Bow Street, London",
     "lat": 51.5131,
     "lng": -0.1228,
     "wikipediaTitle": "Royal Opera House"
@@ -314,7 +314,7 @@
   {
     "id": "sohoplace",
     "name": "@sohoplace",
-    "address": null,
+    "address": "Charing Cross Road, London",
     "lat": 51.51569,
     "lng": -0.13059,
     "wikipediaTitle": "@sohoplace"
@@ -322,7 +322,7 @@
   {
     "id": "theatre-royal-haymarket",
     "name": "Theatre Royal Haymarket",
-    "address": null,
+    "address": "Haymarket, London",
     "lat": 51.5086,
     "lng": -0.1314,
     "wikipediaTitle": "Theatre Royal Haymarket"
@@ -330,7 +330,7 @@
   {
     "id": "trafalgar-theatre",
     "name": "Trafalgar Theatre",
-    "address": null,
+    "address": "Whitehall, London",
     "lat": 51.5066,
     "lng": -0.1275,
     "wikipediaTitle": "Trafalgar Theatre"

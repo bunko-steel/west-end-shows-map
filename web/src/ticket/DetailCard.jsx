@@ -1,119 +1,62 @@
+import Barcode from "./Barcode";
+import TicketImage from "./TicketImage";
+import { titleSize } from "./titleSize";
 import "./ticket.css";
 
-// Deterministic string hash for theatre id
-function hashSeed(str) {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    hash = (hash << 5) - hash + str.charCodeAt(i);
-    hash |= 0;
-  }
-  return Math.abs(hash) || 1;
+// Addresses in the data end in "London", and some start with the theatre name.
+function locationLine({ name, address }) {
+  if (!address) return "London";
+  const parts = address.split(",").map((part) => part.trim());
+  return (parts[0] === name ? parts.slice(1) : parts).join(", ");
 }
 
-// Decorative barcode for the theatre description
-// Doesn't encode anything, purely decorative
-function DecorativeBarcode({ seed, width = 34, height = 46 }) {
-  const bars = [];
-  let x = 0;
-  let s = hashSeed(seed);
-  while (x < width) {
-    s = (s * 1103515245 + 12345) & 0x7fffffff;
-    const barWidth = 1 + (s % 3);
-    s = (s * 1103515245 + 12345) & 0x7fffffff;
-    const gap = 1 + (s % 2);
-    if (x + barWidth <= width) bars.push({ x, w: barWidth });
-    x += barWidth + gap;
-  }
-  return (
-    <svg width={width} height={height} aria-hidden="true">
-      {bars.map((bar, i) => (
-        <rect
-          key={i}
-          x={bar.x}
-          y={0}
-          width={bar.w}
-          height={height}
-          fill="var(--cream)"
-        />
-      ))}
-    </svg>
-  );
-}
-
-// Data format: "<Theatre Name>, <Street>, London"
-// Drops leading segment if name is duplicated
-function locationLine(theatre) {
-  if (!theatre.address) return null;
-  const parts = theatre.address.split(",").map((p) => p.trim());
-  const rest = parts[0] === theatre.name ? parts.slice(1) : parts;
-  const text = rest.join(", ");
-  return text || null;
-}
-
-// Longer than any real title: usually a note, such as a closure notice.
-const LONG_HEADLINE = 50;
-
-function formatDate(isoDate) {
-  if (!isoDate) return "Unknown";
-  return new Date(isoDate).toLocaleDateString("en-GB", {
-    day: "2-digit",
+const formatDate = (isoDate) =>
+  new Date(isoDate).toLocaleDateString("en-GB", {
+    day: "numeric",
     month: "short",
     year: "numeric",
   });
-}
 
 function DetailCard({ theatre, onClose, lastUpdated }) {
-  const isPlaying = Boolean(theatre.showName);
-  const headline = theatre.showName || theatre.name;
-  const location = locationLine(theatre);
+  const { name, showName, type, status } = theatre;
+  const title = showName ?? name;
 
   return (
     <article className="ticket">
-      <div className="ticket-main">
-        <div className="ticket-row">
-          <div className="ticket-field is-id">
-            Stub
-            <strong>{theatre.id}</strong>
-          </div>
-          <strong
-            className={`ticket-status ${isPlaying ? "" : "needs-checking"}`}
-          >
-            {isPlaying ? "Now playing" : "Check listings"}
-          </strong>
-        </div>
-
-        <div className="ticket-show">
-          <h2 className={headline.length > LONG_HEADLINE ? "is-long" : ""}>
-            {headline}
-          </h2>
-          {isPlaying && <p className="ticket-venue">{theatre.name}</p>}
-          {location && <p>{location}</p>}
-          {!isPlaying && (
-            <p className="ticket-note">
-              No current production listed on this theatre’s Wikipedia page.
-            </p>
-          )}
-        </div>
-
-        <div className="ticket-row">
-          <div className="ticket-field">
-            Listings updated
-            <strong>{formatDate(lastUpdated)}</strong>
-          </div>
-          <div className="ticket-field">
-            Source
-            <strong>Wikipedia</strong>
-          </div>
-        </div>
+      <div className="ticket-strip" aria-hidden="true">
+        <span>Admit one</span>
       </div>
 
-      {/* Torn-off edge, purely decorative */}
-      <div className="ticket-stub" aria-hidden="true">
-        <div className="ticket-stub-frame">
-          <span>Admit one</span>
-          <span className="ticket-stub-name">West End</span>
-          <DecorativeBarcode seed={theatre.id} width={48} height={34} />
-        </div>
+      {/* The key gives each theatre a fresh image, never the last one's */}
+      <TicketImage key={theatre.id} theatre={theatre} />
+
+      <div className="ticket-info">
+        <p className="ticket-tags">
+          {type && <span className="ticket-type">{type}</span>}
+          <span>{showName ? "Now playing" : (status ?? "No show listed")}</span>
+        </p>
+        <h2 className={titleSize(title)}>{title}</h2>
+        <p className="ticket-venue">
+          {showName && <strong>{name}</strong>}
+          {locationLine(theatre)}
+        </p>
+        <p className="ticket-source">
+          Listings updated {formatDate(lastUpdated)} ·{" "}
+          <a
+            href={`https://en.wikipedia.org/wiki/${encodeURIComponent(
+              theatre.wikipediaTitle.replaceAll(" ", "_")
+            )}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Wikipedia
+          </a>
+        </p>
+      </div>
+
+      {/* The torn-off end, purely decorative */}
+      <div className="ticket-end" aria-hidden="true">
+        <Barcode seed={theatre.id} />
       </div>
 
       <button
@@ -124,8 +67,8 @@ function DetailCard({ theatre, onClose, lastUpdated }) {
       >
         {/* Drawn, because a × character sits off centre in most fonts */}
         <svg viewBox="-14 -14 28 28" aria-hidden="true">
-          <circle r="13.25" />
-          <path d="M-3.3-3.3 3.3 3.3M3.3-3.3-3.3 3.3" />
+          <circle r="13" />
+          <path d="M-4-4 4 4M4-4-4 4" />
         </svg>
       </button>
     </article>
