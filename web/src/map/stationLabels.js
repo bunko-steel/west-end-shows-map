@@ -1,4 +1,4 @@
-import { projectPoint } from "./project";
+import { projectPoint } from "./projection";
 
 // How far, in canvas pixels, a station's label sits from the line it's
 // attached to - just enough that the rotated text doesn't sit on top of

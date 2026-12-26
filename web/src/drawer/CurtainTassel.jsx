@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
-import { buildRope, buildRopeFromPoints } from "../utils/rope";
-import { createRope, stepRope } from "../utils/verletRope";
+import { buildRope, buildRopeFromPoints } from "./ropeShape";
+import { createRope, stepRope } from "./ropePhysics";
 
 const WIDTH = 82;
 const HEIGHT = 188;

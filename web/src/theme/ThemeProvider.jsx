@@ -1,5 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useState } from "react";
-import { themes, defaultThemeId } from "../themes";
+import { themes, defaultThemeId } from "./themes";
 
 const STORAGE_KEY = "west-end-theme";
 

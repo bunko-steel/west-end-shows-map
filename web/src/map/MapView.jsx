@@ -5,7 +5,7 @@
 import { useState, useEffect, useLayoutEffect, useRef, useMemo } from "react";
 import { select } from "d3-selection";
 import { zoom as d3Zoom, zoomIdentity } from "d3-zoom";
-import { getTheatresWithShows, lastUpdated } from "../data";
+import { getTheatresWithShows, lastUpdated } from "../shared/theatres";
 import {
   getBounds,
   getCoreBounds,
@@ -13,16 +13,16 @@ import {
   projectToCanvas,
   projectPoint,
   pointsToPath,
-} from "../utils/project";
+} from "./projection";
 import TheatreMarker from "./TheatreMarker";
-import DetailCard from "./DetailCard";
-import FunctionsDrawer from "./FunctionsDrawer";
+import DetailCard from "../ticket/DetailCard";
+import FunctionsDrawer from "../drawer/FunctionsDrawer";
 import mapData from "../../../data/mapData.json";
 import tubeData from "../../../data/tubeData.json";
-import { resolveLabelPositions } from "../utils/labelLayout";
-import { projectStationsOntoLines } from "../utils/tubeLabels";
-import { themes, defaultThemeId } from "../themes";
-import { useTheme } from "../context/ThemeContext";
+import { resolveLabelPositions } from "./labelLayout";
+import { projectStationsOntoLines } from "./stationLabels";
+import { themes, defaultThemeId } from "../theme/themes";
+import { useTheme } from "../theme/ThemeProvider";
 
 // Shrinks an element's font-size until its rendered text actually fits its available width.
 // leftGap/rightGap are explicit margins to reserve on each side of the parent, rather than
@@ -109,7 +109,7 @@ function useWindowSize() {
   return size;
 }
 
-function MapCanvas() {
+function MapView() {
   const svgRef = useRef(null);
   const viewport = useWindowSize();
 
@@ -449,4 +449,4 @@ function MapCanvas() {
   );
 }
 
-export default MapCanvas;
+export default MapView;

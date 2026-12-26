@@ -1,5 +1,5 @@
-import { themes } from "../themes";
-import { useTheme } from "../context/ThemeContext";
+import { themes } from "../theme/themes";
+import { useTheme } from "../theme/ThemeProvider";
 
 // Gives a swatch for the colours in that palette
 function swatchGradient(theme) {

@@ -1,10 +1,10 @@
-import MapCanvas from "./components/MapCanvas";
-import { ThemeProvider } from "./context/ThemeContext";
+import MapView from "./map/MapView";
+import { ThemeProvider } from "./theme/ThemeProvider";
 
 function App() {
   return (
     <ThemeProvider>
-      <MapCanvas />
+      <MapView />
     </ThemeProvider>
   );
 }
