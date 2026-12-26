@@ -5,7 +5,7 @@
 const EARTH_RADIUS_METRES = 6371000;
 export const METRES_PER_DEGREE = (EARTH_RADIUS_METRES * Math.PI) / 180;
 
-// Must match COORDINATE_SCALE in web/src/map/mapData.js.
+// Must match COORDINATE_SCALE in web/src/map/projection.js.
 const COORDINATE_SCALE = 1e6;
 
 const toRadians = (degrees) => (degrees * Math.PI) / 180;
@@ -17,6 +17,20 @@ export function distanceMetres(lat1, lng1, lat2, lng2) {
     (lng2 - lng1) * METRES_PER_DEGREE * Math.cos(toRadians((lat1 + lat2) / 2));
   return Math.hypot(dLat, dLng);
 }
+
+const metresPerLngDegree = ({ minLat, maxLat }) =>
+  METRES_PER_DEGREE * Math.cos(toRadians((minLat + maxLat) / 2));
+
+/** [lat, lng] to flat [x, y] metres from the map's south-west corner. */
+export const toMetres = ([lat, lng], bounds) => [
+  (lng - bounds.minLng) * metresPerLngDegree(bounds),
+  (lat - bounds.minLat) * METRES_PER_DEGREE,
+];
+
+export const fromMetres = ([x, y], bounds) => [
+  bounds.minLat + y / METRES_PER_DEGREE,
+  bounds.minLng + x / metresPerLngDegree(bounds),
+];
 
 export const toPoints = (geometry) => geometry.map((p) => [p.lat, p.lon]);
 
@@ -178,7 +192,7 @@ export function simplify(points, tolerance) {
 /**
  * Packs points as [lat, lng, dLat, dLng, dLat, dLng, ...] in millionths of a
  * degree (about 10 cm), starting from the map's south-west corner. Small whole
- * numbers make the file far smaller. web/src/map/mapData.js unpacks it.
+ * numbers make the file far smaller. web/src/map/projection.js unpacks it.
  */
 export function encodePoints(points, bounds) {
   const packed = [];

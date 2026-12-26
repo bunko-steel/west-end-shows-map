@@ -10,11 +10,11 @@ const TILE_METRES = 700;
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
-// Some lines run on the same track. Drawing the shared ones as wide stripes
-// beneath narrow ones keeps each colour visible. Others use a width of 1.
+// These two share nearly all their track with other lines. Drawn slightly wider
+// and underneath, they show as thin edges instead of disappearing.
 const TUBE_LINE_WIDTHS = {
-  "Circle line": 2.4,
-  "Hammersmith & City line": 1.7,
+  "Circle line": 1.7,
+  "Hammersmith & City line": 1.35,
 };
 const tubeWidth = (line) => TUBE_LINE_WIDTHS[line.name] ?? 1;
 

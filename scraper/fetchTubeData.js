@@ -11,9 +11,12 @@ import {
   clipLine,
   distanceMetres,
   encodePoints,
+  fromMetres,
   simplify,
   splitOnNulls,
+  toMetres,
 } from "./lib/geometry.js";
+import { snapStations } from "./lib/stationSnap.js";
 
 const MAP_DATA_PATH = new URL("../data/mapData.json", import.meta.url);
 const OUTPUT_PATH = new URL("../data/tubeData.json", import.meta.url);
@@ -61,6 +64,15 @@ const getTrack = (route) =>
     (m) => m.type === "way" && m.geometry && !m.role.startsWith("platform")
   );
 
+// Where trains stop: points on the track itself, unlike the station's point.
+const getStops = (route) =>
+  route.members
+    .filter((m) => m.type === "node" && m.role.startsWith("stop") && m.lat)
+    .map((m) => [m.lat, m.lon]);
+
+const getSegments = (ways) =>
+  ways.flatMap((way) => splitOnNulls(way.geometry));
+
 /** "Northern line: Morden → Bank → Edgware" and its reverse share one key. */
 function getRouteKey(route) {
   const [line, stops = ""] = route.tags.name.split(": ");
@@ -70,48 +82,89 @@ function getRouteKey(route) {
 }
 
 /**
+ * Picks one direction for every route, starting from `first`. It always adds
+ * the direction sharing most track with those picked already. `ids` holds the
+ * track inside the map: a line's faraway parts shouldn't sway the choice.
+ */
+function pickDirections(options, first) {
+  const picked = [first];
+  const pickedIds = new Set(first.ids);
+  const waiting = options.filter((directions) => !directions.includes(first));
+
+  while (waiting.length > 0) {
+    let best = { shared: -1 };
+    waiting.forEach((directions, index) => {
+      for (const direction of directions) {
+        const { ids } = direction;
+        const shared =
+          ids.filter((id) => pickedIds.has(id)).length / (ids.length || 1);
+        if (shared > best.shared) best = { shared, direction, index };
+      }
+    });
+    waiting.splice(best.index, 1);
+    picked.push(best.direction);
+    best.direction.ids.forEach((id) => pickedIds.add(id));
+  }
+  return { picked, trackCount: pickedIds.size };
+}
+
+/**
  * OpenStreetMap has every route twice, once per direction, and the two usually
  * run on parallel tracks a few metres apart. Drawing both doubles each line,
  * so this keeps one whole direction of each route. Whole matters: mixing
  * pieces of both leaves gaps where the line hops from one track to the other.
  *
- * Of the two, it keeps the one sharing most track with what is drawn already,
- * so branches and lines that run together meet exactly. Different lines on the
- * same track (such as Circle and District) are each kept in full.
+ * Which direction matters too. Lines that run together (such as the Circle and
+ * District) should be on the same track, so it keeps the combination that uses
+ * the least track overall. Each line on a shared track is still kept in full.
  */
-function extractLines(elements) {
+function extractLines(elements, bounds) {
+  const isInside = (p) =>
+    p &&
+    p.lat > bounds.minLat &&
+    p.lat < bounds.maxLat &&
+    p.lon > bounds.minLng &&
+    p.lon < bounds.maxLng;
+  const lines = new Map();
   const directionsByRoute = Map.groupBy(
     elements.filter((el) => el.type === "relation" && el.tags?.name),
     getRouteKey
   );
-  const drawnWayIds = new Set();
-  const lines = new Map();
+  const options = [...directionsByRoute.values()].map((directions) =>
+    directions.map((route) => {
+      const name = route.tags.name.split(":")[0];
+      const colour = route.tags.colour ?? FALLBACK_LINE_COLOUR;
+      if (!lines.has(name)) {
+        lines.set(name, { id: name, name, colour, ways: new Map() });
+      }
+      const ways = getTrack(route);
+      const ids = ways
+        .filter((way) => way.geometry.some(isInside))
+        .map((way) => way.ref);
+      return { line: name, ways, ids, stops: getStops(route) };
+    })
+  );
 
-  for (const directions of directionsByRoute.values()) {
-    const [track] = directions
-      .map(getTrack)
-      .map((ways) => ({
-        ways,
-        shared: ways.filter((w) => drawnWayIds.has(w.ref)).length / ways.length,
-      }))
-      .sort((a, b) => b.shared - a.shared);
+  const { picked } = options
+    .flat()
+    .map((first) => pickDirections(options, first))
+    .reduce((best, next) => (next.trackCount < best.trackCount ? next : best));
 
-    const { name: routeName, colour = FALLBACK_LINE_COLOUR } =
-      directions[0].tags;
-    const name = routeName.split(":")[0];
-    if (!lines.has(name)) {
-      lines.set(name, { id: name, name, colour, ways: new Map() });
-    }
-    for (const way of track.ways) {
-      drawnWayIds.add(way.ref);
-      lines.get(name).ways.set(way.ref, way); // branches share trunk ways
-    }
+  for (const { line, ways } of picked) {
+    // Branches share trunk ways, so keep each way once.
+    for (const way of ways) lines.get(line).ways.set(way.ref, way);
   }
-
-  return [...lines.values()].map(({ ways, ...line }) => ({
-    ...line,
-    segments: [...ways.values()].flatMap((way) => splitOnNulls(way.geometry)),
-  }));
+  return {
+    routes: picked.map(({ line, ways, stops }) => ({
+      line,
+      track: getSegments(ways),
+      stops,
+    })),
+    lines: [...lines.values()].map(({ ways, ...line }) => ({
+      ...line,
+      segments: getSegments([...ways.values()]),
+    })),
+  };
 }
 
 // Below this distance, two same-named nodes are treated as one physical
@@ -149,7 +202,10 @@ function extractStations(elements) {
     );
     if (isCoincidentDuplicate) continue;
 
-    stations.push({ id: el.id, name, lat: el.lat, lng: el.lon });
+    const lineNames = (el.tags.line ?? "")
+      .split(";")
+      .map((line) => `${line} line`);
+    stations.push({ id: el.id, name, lat: el.lat, lng: el.lon, lineNames });
   }
 
   return stations;
@@ -169,16 +225,6 @@ async function main() {
 
   console.log("Fetching tube lines...");
   const linesData = await runOverpassQuery("tube-lines", buildLinesQuery(bounds));
-  const lines = extractLines(linesData.elements)
-    .map((line) => ({
-      ...line,
-      segments: line.segments
-        .flatMap((segment) => clipLine(segment, bounds))
-        .map((segment) => simplify(segment, SIMPLIFY_METRES))
-        .map((segment) => encodePoints(segment, bounds)),
-    }))
-    .filter((line) => line.segments.length > 0);
-  if (lines.length === 0) throw new Error("Overpass returned no tube lines");
 
   // Brief pause before the second call - considerate of the shared mirror,
   // and slightly more likely to succeed if it was just momentarily busy.
@@ -189,11 +235,46 @@ async function main() {
     "tube-stations",
     buildStationsQuery(bounds)
   );
-  const stations = extractStations(stationsData.elements);
+  const allStations = extractStations(stationsData.elements);
+  if (allStations.length === 0) throw new Error("Overpass returned no stations");
+
+  const network = extractLines(linesData.elements, bounds);
+  const toFlat = (point) => toMetres(point, bounds);
+  const { markers, bendLine } = snapStations(
+    allStations.map(({ name, lat, lng, lineNames }) => ({
+      name,
+      lineNames,
+      point: toFlat([lat, lng]),
+    })),
+    network.routes.map(({ line, track, stops }) => ({
+      line,
+      track: track.map((segment) => segment.map(toFlat)),
+      stops: stops.map(toFlat),
+    }))
+  );
+  const stations = allStations.map((station, i) => {
+    const [lat, lng] = fromMetres(markers[i], bounds);
+    return {
+      id: station.id,
+      name: station.name,
+      lat: Number(lat.toFixed(7)),
+      lng: Number(lng.toFixed(7)),
+    };
+  });
+  const lines = network.lines
+    .map((line) => ({
+      ...line,
+      segments: line.segments
+        .flatMap((segment) => bendLine(line.name, segment.map(toFlat)))
+        .map((segment) => segment.map((point) => fromMetres(point, bounds)))
+        .flatMap((segment) => clipLine(segment, bounds))
+        .map((segment) => simplify(segment, SIMPLIFY_METRES))
+        .map((segment) => encodePoints(segment, bounds)),
+    }))
+    .filter((line) => line.segments.length > 0);
+  if (lines.length === 0) throw new Error("Overpass returned no tube lines");
 
   const totalSegments = lines.reduce((sum, l) => sum + l.segments.length, 0);
-
-  if (stations.length === 0) throw new Error("Overpass returned no stations");
 
   const output = { lines, stations };
   await fs.writeFile(OUTPUT_PATH, JSON.stringify(output));

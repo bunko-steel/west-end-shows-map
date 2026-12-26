@@ -145,9 +145,10 @@ export function layoutOverlay({
 
   const taken = [
     ...markers.map((m) => makeBox(m.x, m.y, MARKER_SIZE, MARKER_SIZE)),
-    ...stations.map((s) =>
-      makeBox(s.x * k, s.y * k, STATION_RADIUS * 2, STATION_RADIUS * 2)
-    ),
+    ...stations.map((s) => ({
+      ...makeBox(s.x * k, s.y * k, STATION_RADIUS * 2, STATION_RADIUS * 2),
+      stationId: s.id,
+    })),
   ];
   const labels = new Map();
 
@@ -155,8 +156,10 @@ export function layoutOverlay({
     const previous = previousSpots.get(id);
     const order = spots.map((_, i) => i);
     if (previous !== undefined) order.unshift(previous);
+    // A station's name may sit close to its own circle, just not to others.
+    const others = taken.filter((other) => other.stationId !== id);
     const free = order.find(
-      (i) => !taken.some((other) => overlaps(spots[i], other))
+      (i) => !others.some((other) => overlaps(spots[i], other))
     );
     if (free === undefined) return false;
     previousSpots.set(id, free);
