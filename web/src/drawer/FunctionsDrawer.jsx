@@ -46,8 +46,11 @@ function FunctionsDrawer() {
     []
   );
   const handlePullMove = useCallback((distance) => {
-    const max = latestRef.current.panelHeight;
-    setDragHeight((h) => Math.min(Math.max((h ?? 0) + distance, 0), max));
+    const { height, panelHeight } = latestRef.current;
+    const next = Math.min(Math.max(height + distance, 0), panelHeight);
+    // Saved now, not after rendering: a fast flick can end before React renders.
+    latestRef.current.height = next;
+    setDragHeight(next);
   }, []);
   const handlePullEnd = useCallback(() => {
     const { height, panelHeight } = latestRef.current;

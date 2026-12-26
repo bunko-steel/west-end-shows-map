@@ -263,6 +263,11 @@ function CurtainTassel({ onPullStart, onPullMove, onPullEnd }) {
   const handlePointerMove = (e) => {
     const drag = dragRef.current;
     if (drag && drag.pointerId !== e.pointerId) return;
+    if (drag && e.buttons === 0) {
+      // The release was never reported, for example because a menu opened.
+      endPull(e);
+      return;
+    }
     animationRef.current.setPointer({ clientX: e.clientX, clientY: e.clientY });
     if (!drag) return;
     // After a resize, positions can't be compared with the last one. Skipping
@@ -273,9 +278,9 @@ function CurtainTassel({ onPullStart, onPullMove, onPullEnd }) {
     drag.windowShape = windowShape;
   };
 
-  // The browser always reports lost capture: on release, on cancel, or if the
-  // element goes away. Ending the pull here alone means it can't get stuck.
-  const handleLostCapture = (e) => {
+  // Runs on lost capture, which covers release, cancel and the element going
+  // away, and on any movement with no button held. The first one counts.
+  const endPull = (e) => {
     if (dragRef.current?.pointerId !== e.pointerId) return;
     dragRef.current = null;
     animationRef.current.setPulling(false);
@@ -297,7 +302,7 @@ function CurtainTassel({ onPullStart, onPullMove, onPullEnd }) {
       aria-hidden="true" // the Functions button does the same job
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
-      onLostPointerCapture={handleLostCapture}
+      onLostPointerCapture={endPull}
       onPointerLeave={handlePointerLeave}
     >
       {/* What you can grab: a comfortable width, but not the whole corner. */}
