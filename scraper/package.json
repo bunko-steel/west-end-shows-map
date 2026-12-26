@@ -9,7 +9,8 @@
     "fetch-map-data": "node fetchMapData.js",
     "verify-coords": "node verifyCoords.js",
     "discover-theatres": "node discoverTheatres.js",
-    "fetch-tube-data": "node fetchTubeData.js"
+    "fetch-tube-data": "node fetchTubeData.js",
+    "fetch-photos": "node fetchPhotos.js"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +20,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "dotenv": "^17.4.2"
+    "dotenv": "^17.4.2",
+    "sharp": "^0.35.6"
   }
 }

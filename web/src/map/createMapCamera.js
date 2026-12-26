@@ -13,9 +13,15 @@ import {
   constrainView,
   getCentre,
   getScaleLimits,
+  isInSight,
+  panClearOf,
+  panInside,
   viewFromBox,
   viewFromCentre,
 } from "./camera";
+
+const GLIDE_MS = 450;
+const ease = (t) => 1 - (1 - t) ** 3; // quick at first, then settling
 
 const toTransform = ({ x, y, k }) => zoomIdentity.translate(x, y).scale(k);
 
@@ -28,11 +34,28 @@ export function createMapCamera(element, { initialBox, onChange }) {
   let chosen = null;
   let frame = 0;
   let isMovedByCode = false;
+  let glideFrame = 0; // 0 when still
+  // What a ticket is open for: { point, box, measure, margins, isKept }
+  let subject = null;
+  const prefersStill = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const draw = () => {
     cancelAnimationFrame(frame);
     frame = 0;
     onChange(view, size);
+  };
+
+  /** Notes the visitor's choice of view, and whether it shows the subject. */
+  const choose = (next) => {
+    chosen = { centre: getCentre(next, size), k: next.k };
+    if (subject) {
+      subject.isKept = isInSight(subject.point, subject.box, next, size);
+    }
+  };
+
+  const stopGliding = () => {
+    cancelAnimationFrame(glideFrame);
+    glideFrame = 0;
   };
 
   const zoom = d3Zoom()
@@ -42,13 +65,16 @@ export function createMapCamera(element, { initialBox, onChange }) {
     ])
     // d3 applies this to gestures only, not to transforms set from code.
     .constrain((transform) => toTransform(constrainView(transform, size)))
+    .on("start", () => {
+      if (!isMovedByCode) stopGliding(); // the visitor's gesture wins
+    })
     .on("zoom", ({ transform }) => {
       view = constrainView(transform, size);
-      if (!isMovedByCode) chosen = { centre: getCentre(view, size), k: view.k };
+      if (!isMovedByCode) choose(view);
       // Several pointer events can arrive per frame; draw once.
       if (!frame) frame = requestAnimationFrame(draw);
     });
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) zoom.duration(0);
+  if (prefersStill) zoom.duration(0);
 
   // Every view set from code goes through here, already constrained.
   // d3's sourceEvent can't tell us that: mid-gesture it still holds the gesture.
@@ -58,17 +84,42 @@ export function createMapCamera(element, { initialBox, onChange }) {
     isMovedByCode = false;
   };
 
+  /** Slides to a view. Between two allowed views, every step is allowed too. */
+  const glideTo = (next) => {
+    const from = view;
+    const start = performance.now();
+    const step = (now) => {
+      const time = Math.min(Math.max((now - start) / GLIDE_MS, 0), 1);
+      const done = prefersStill ? 1 : ease(time);
+      setView({
+        k: from.k + (next.k - from.k) * done,
+        x: from.x + (next.x - from.x) * done,
+        y: from.y + (next.y - from.y) * done,
+      });
+      glideFrame = done < 1 ? requestAnimationFrame(step) : 0;
+    };
+    step(start);
+  };
+
   selection.call(zoom);
 
   const stopObserving = observeSize(element, (nextSize) => {
+    stopGliding();
     size = nextSize;
     const { min, max } = getScaleLimits(size);
     zoom.scaleExtent([min, max]);
     if (!chosen) {
-      const initial = viewFromBox(initialBox, size);
-      chosen = { centre: getCentre(initial, size), k: initial.k };
+      choose(viewFromBox(initialBox, size));
     }
-    setView(viewFromCentre(chosen.centre, chosen.k, size));
+    let next = viewFromCentre(chosen.centre, chosen.k, size);
+    if (subject) subject.box = subject.measure();
+    // Not if they had panned away from it, or under the ticket, on purpose.
+    if (subject?.isKept) {
+      const { point, box, margins } = subject;
+      next = panInside(point, margins, next, size);
+      next = panClearOf(point, box, margins, next, size);
+    }
+    setView(next);
     draw(); // now, not next frame, so the resized canvas is never blank
   });
 
@@ -78,26 +129,43 @@ export function createMapCamera(element, { initialBox, onChange }) {
 
     /** Shows a given world point and scale, as if the visitor had gone there. */
     show(centre, k) {
+      stopGliding();
       const next = viewFromCentre(centre, k, size);
-      chosen = { centre: getCentre(next, size), k: next.k };
+      choose(next);
       setView(next);
     },
 
     /** Pans just enough to bring a world point inside the given margins. */
     reveal(point, margins) {
-      const left = point.x * view.k + view.x;
-      const top = point.y * view.k + view.y;
-      const right = size.width - margins.right;
-      const bottom = size.height - margins.bottom;
-      const dx = Math.max(margins.left - left, Math.min(right - left, 0));
-      const dy = Math.max(margins.top - top, Math.min(bottom - top, 0));
-      if (dx === 0 && dy === 0) return;
-      const moved = { k: view.k, x: view.x + dx, y: view.y + dy };
-      this.show(getCentre(moved, size), view.k);
+      const next = panInside(point, margins, view, size);
+      if (next !== view) this.show(getCentre(next, size), next.k);
+    },
+
+    /** Glides just enough to bring a world point out from under a box. */
+    uncover(point, box, margins) {
+      const next = panClearOf(point, box, margins, view, size);
+      if (next === view) return;
+      stopGliding();
+      choose(next);
+      glideTo(next);
+    },
+
+    /**
+     * Uncovers a point, and keeps it in sight through later resizes. measure()
+     * gives the box covering the map. Returns a function that stops this.
+     */
+    keepInSight(point, measure, margins) {
+      const mine = { point, box: measure(), measure, margins, isKept: true };
+      subject = mine;
+      this.uncover(point, mine.box, margins);
+      return () => {
+        if (subject === mine) subject = null;
+      };
     },
 
     destroy() {
       cancelAnimationFrame(frame);
+      stopGliding();
       stopObserving();
       selection.interrupt().on(".zoom", null);
     },

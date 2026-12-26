@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <!-- The map's theatre marker, in the Classic Playbill colours -->
-  <circle cx="16" cy="16" r="16" fill="#f2ebda" />
-  <rect x="8" y="8" width="16" height="16" fill="#8c1d2b" stroke="#1b1712" stroke-width="1.5" />
+  <!-- The map's theatre marker, in the Burgundy and Gold colours -->
+  <circle cx="16" cy="16" r="16" fill="#f0e6cb" />
+  <rect x="8" y="8" width="16" height="16" fill="#8c2531" stroke="#391113" stroke-width="1.5" />
 </svg>

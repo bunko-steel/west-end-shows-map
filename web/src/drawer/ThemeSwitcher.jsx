@@ -1,35 +1,35 @@
 import { themes } from "../theme/themes";
 import { useTheme } from "../theme/useTheme";
 
-// Gives a swatch for the colours in that palette. Ending on the first colour
-// lets the wheel blend all the way round, without a hard seam at the top.
-function swatchGradient({ colors }) {
-  const slices = ["--water", "--curtain-red", "--brass", "--park", "--water"];
-  return `conic-gradient(in oklab, ${slices.map((s) => colors[s]).join(", ")})`;
+/** Bands of the colours you notice first on that map, land being the widest. */
+function sampleBands({ colors: { land, water, roadMain, marker } }) {
+  return (
+    `linear-gradient(135deg, ${land} 42%, ${water} 42% 56%, ` +
+    `${roadMain} 56% 66%, ${marker} 66%)`
+  );
 }
 
+/** Radio buttons: Tab reaches the group and the arrow keys change the theme. */
 function ThemeSwitcher() {
-  const { themeId, theme: activeTheme, setThemeId } = useTheme();
+  const { themeId, setThemeId } = useTheme();
 
   return (
-    <div className="palette">
-      <span className="palette-name">Palette: {activeTheme.label}</span>
-      <div className="palette-options">
-        {Object.entries(themes).map(([id, theme]) => (
-          <button
-            key={id}
-            type="button"
-            className="swatch"
-            onClick={() => setThemeId(id)}
-            title={theme.label}
-            aria-label={`${theme.label} palette`}
-            aria-pressed={id === themeId}
-          >
-            <span style={{ background: swatchGradient(theme) }} />
-          </button>
-        ))}
-      </div>
-    </div>
+    <fieldset className="palette">
+      <legend className="palette-legend">Colour theme</legend>
+      {Object.entries(themes).map(([id, theme]) => (
+        <label key={id} className="palette-option">
+          <input
+            type="radio"
+            name="theme"
+            value={id}
+            checked={id === themeId}
+            onChange={() => setThemeId(id)}
+          />
+          <span className="swatch" style={{ background: sampleBands(theme) }} />
+          <span className="palette-name">{theme.label}</span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
 

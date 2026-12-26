@@ -113,36 +113,38 @@ function strokeTiles(ctx, tiles, view, size) {
 
 export function drawStreets(canvas, geometry, theme, view, size) {
   const ctx = prepare(canvas, view, size);
-  const { colors, opacity } = theme;
+  const { colors } = theme;
 
-  ctx.fillStyle = colors["--park"];
-  ctx.globalAlpha = opacity.park;
+  ctx.fillStyle = colors.park;
   ctx.fill(geometry.parks);
-
-  ctx.fillStyle = colors["--water"];
-  ctx.globalAlpha = opacity.water;
+  ctx.fillStyle = colors.water;
   ctx.fill(geometry.water);
 
   // Lines thicken gently with zoom. Dividing by k turns pixels into metres.
-  const mainWidth = clamp(1.25 * Math.sqrt(view.k), 0.8, 2.6);
-  ctx.strokeStyle = colors["--brass"];
-  ctx.globalAlpha = opacity.roadMinor;
-  ctx.lineWidth = Math.max(mainWidth * 0.55, 0.5) / view.k;
+  const mainWidth = clamp(2.3 * Math.sqrt(view.k), 1.2, 6);
+  ctx.strokeStyle = colors.roadMinor;
+  ctx.lineWidth = Math.max(mainWidth * 0.4, 0.6) / view.k;
   strokeTiles(ctx, geometry.roadsMinor, view, size);
-  ctx.globalAlpha = opacity.roadMain;
+  ctx.strokeStyle = colors.roadMain;
   ctx.lineWidth = mainWidth / view.k;
   strokeTiles(ctx, geometry.roadsMain, view, size);
-
-  ctx.fillStyle = colors["--brass"];
-  ctx.globalAlpha = opacity.roundabout;
+  ctx.fillStyle = colors.roadMain;
   ctx.fill(geometry.roundabouts);
 }
 
-// Tube lines are solid here. Their canvas is faded as a whole in MapView, so
-// crossings don't turn into darker blobs.
-export function drawTubeLines(canvas, geometry, view, size) {
+// Transport for London's own colours, which can match a theme's roads or land.
+// A thin edge in the theme's colour keeps every line distinct from both.
+const TUBE_EDGE = 1; // screen pixels each side
+
+export function drawTubeLines(canvas, geometry, theme, view, size) {
   const ctx = prepare(canvas, view, size);
-  const baseWidth = clamp(2.4 * Math.sqrt(view.k), 1.6, 4);
+  const baseWidth = clamp(2.2 * Math.sqrt(view.k), 1.5, 3.6);
+  // Every edge goes down before any line, so crossings stay clean.
+  ctx.strokeStyle = theme.colors.tubeEdge;
+  for (const line of geometry.tubeLines) {
+    ctx.lineWidth = (baseWidth * line.width + 2 * TUBE_EDGE) / view.k;
+    ctx.stroke(line.path);
+  }
   for (const line of geometry.tubeLines) {
     ctx.strokeStyle = line.colour;
     ctx.lineWidth = (baseWidth * line.width) / view.k;

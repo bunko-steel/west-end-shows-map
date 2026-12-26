@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test:layout": "playwright test",
+    "check-photos": "playwright test photos",
     "social-preview": "node tests/social-preview.js"
   },
   "dependencies": {

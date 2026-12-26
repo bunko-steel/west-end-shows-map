@@ -1,18 +1,17 @@
-import theatres from "../../../data/theatres.json";
+import theatreData from "../../../data/theatres.json";
 import showsData from "../../../data/shows.json";
 
-// theatres.json contains all theatres (list barely updates)
-// shows.json contains all shows (updates more frequently)
-// Function combines these two lists
-export function getTheatresWithShows() {
-  return theatres.map((theatre) => {
-    const match = showsData.shows.find((s) => s.theatreId === theatre.id);
+const shows = new Map(showsData.shows.map((show) => [show.theatreId, show]));
 
-    return {
-      ...theatre,
-      showName: match ? match.showName : null,
-    };
-  });
-}
+/**
+ * Every theatre with its current show. theatres.json rarely changes, while
+ * shows.json is rewritten by the scraper.
+ *
+ * showName, type and status are null when unknown or not needed.
+ */
+export const theatres = theatreData.map((theatre) => {
+  const { showName, type, status } = shows.get(theatre.id);
+  return { ...theatre, showName, type, status };
+});
 
 export const lastUpdated = showsData.lastUpdated;

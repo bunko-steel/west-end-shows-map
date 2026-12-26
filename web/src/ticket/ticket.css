@@ -1,131 +1,257 @@
+/*
+ * Four parts side by side: strip, image, information and torn-off end.
+ * On upright phones the image moves above the information.
+ */
 .ticket {
+  --hole: 5px;
+  --end-width: 60px;
+
   position: relative;
-  display: flex;
-  box-sizing: border-box;
-  min-height: 240px;
-  border: 2px solid var(--ink);
-  background: var(--cream);
-  color: var(--ink);
-  box-shadow: var(--shadow);
-  font: 13px / 1.4 var(--mono);
-  font-variant-numeric: slashed-zero;
-  text-transform: uppercase;
+  display: grid;
+  grid-template-columns: 46px 1.12fr 1fr var(--end-width);
+  min-height: 268px;
+  color: var(--paper-text);
+  font: 600 18px / 1.25 var(--font-body);
+  /* On the parent, because the mask below would cut a box-shadow off. */
+  filter: drop-shadow(0 10px 14px var(--shadow));
 }
 
-.ticket-main {
-  flex: 1;
+.ticket-strip {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: var(--strip);
+  color: var(--strip-text);
+}
+
+.ticket-strip span {
+  /* Reads upwards. (sideways-lr is neater, but older Safaris lack it.) */
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font: 17px / 1.4 var(--font-display);
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* The image takes its size from the ticket, so nothing moves as it loads. */
+.ticket-image {
+  position: relative;
   min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  background: var(--strip);
+}
+
+.ticket-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: var(--photo-filter);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.ticket-image.is-ready img {
+  opacity: 1;
+}
+
+/* The theme's colour over the photo, then a shade behind the credit. */
+.ticket-image::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--photo-tint);
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+
+.ticket-image figcaption {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  padding: 5px 10px 6px;
+  background: color-mix(in srgb, var(--strip) 90%, transparent);
+  color: var(--strip-text);
+  font: 600 13px / 1.2 var(--font-body);
+  overflow-wrap: anywhere;
+}
+
+/* The licence's name stays on one line. */
+.ticket-image figcaption a + a {
+  white-space: nowrap;
+}
+
+/*
+ * The typographic design: the title set like a letterpress poster, over stage
+ * light rays and inside a double rule.
+ */
+.ticket-poster {
+  --title-size: 34px;
+
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 12px 16px;
-  border-left: 8px solid var(--curtain-red);
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 26px;
+  text-align: center;
+  color: var(--poster-ink);
+  background: radial-gradient(
+      ellipse at 50% 45%,
+      transparent 30%,
+      color-mix(in oklab, var(--strip) 75%, transparent) 110%
+    ),
+    repeating-conic-gradient(
+      at 50% 118%,
+      var(--accent) 0 5deg,
+      color-mix(in oklab, var(--accent) 86%, var(--strip)) 5deg 10deg
+    );
+}
+
+.ticket-poster::before {
+  content: "";
+  position: absolute;
+  inset: 11px;
+  border: 4px double currentColor;
+}
+
+.ticket-poster strong {
+  max-width: 100%;
+  font: 16px / 1.05 var(--font-display);
+  /* Small enough for the longest word: a capital is up to 0.8em wide. */
+  font-size: clamp(
+    12px,
+    100cqi / (var(--longest-word) * 0.8),
+    var(--title-size)
+  );
+  text-transform: uppercase;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.ticket-poster.is-long {
+  --title-size: 26px;
+}
+
+.ticket-poster.is-very-long {
+  --title-size: 20px;
+}
+
+/* A short rule either side of the theatre's name */
+.ticket-poster span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: italic 600 18px / 1.1 var(--font-body);
+}
+
+.ticket-poster span::before,
+.ticket-poster span::after {
+  content: "";
+  width: 22px;
+  border-top: 1.5px solid;
+}
+
+.ticket a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.ticket a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.ticket-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 18px 16px 14px 20px;
+  background: var(--paper);
   -webkit-user-select: text;
   user-select: text;
   cursor: auto;
 }
 
-.ticket-row {
+.ticket-tags {
   display: flex;
-  justify-content: space-between;
-  gap: 4px 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--accent);
+  font-style: italic;
 }
 
-.ticket-field {
-  min-width: min-content;
-  font-size: 12px;
-}
-
-/* Theatre ids can be long. They shorten rather than push the status out. */
-.ticket-field.is-id {
-  min-width: 0;
-}
-
-.ticket-field strong {
-  display: block;
-  overflow: hidden;
-  font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ticket-status {
-  flex-shrink: 0;
-  color: var(--curtain-red-text);
-}
-
-.ticket-status.needs-checking {
-  color: var(--brass-text);
-}
-
-.ticket-show {
-  margin: 10px 0;
-  padding: 12px 0;
-  border: dashed color-mix(in srgb, var(--ink) 50%, transparent);
-  border-width: 1px 0;
+.ticket-type {
+  padding: 3px 9px 2px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--paper);
+  font: 600 13px / 1.3 var(--font-body);
+  letter-spacing: 0.12em;
 }
 
 .ticket h2 {
-  margin: 0 0 6px;
-  font: normal 22px / 1.15 var(--font-display);
-  letter-spacing: 0.02em;
-  overflow-wrap: anywhere;
+  margin: 12px 0 10px;
+  font: normal 36px / 1.05 var(--font-display);
+  overflow-wrap: break-word;
+  text-wrap: balance;
 }
 
 .ticket h2.is-long {
-  font: italic 600 18px / 1.25 var(--font-body);
-  letter-spacing: 0;
-  text-transform: none;
+  font-size: 25px;
 }
 
-.ticket-venue {
-  font-weight: 700;
+.ticket h2.is-very-long {
+  font-size: 19px;
+  line-height: 1.15;
 }
 
-.ticket-note {
-  margin-top: 8px;
-  font: italic 600 17px / 1.3 var(--font-body);
-  text-transform: none;
+.ticket-venue strong {
+  display: block;
+  font-size: 20px;
 }
 
-.ticket-stub {
-  flex-shrink: 0;
-  display: flex;
-  box-sizing: border-box;
-  width: 92px;
-  padding: 6px;
-  /* Perforation between the main stub and the torn-off ticket edge */
-  border-left: 2px dashed color-mix(in srgb, var(--ink) 50%, transparent);
-  background: var(--curtain-red-text);
-  color: var(--cream);
+.ticket-source {
+  margin-top: auto;
+  padding-top: 12px;
+  font-size: 14px;
 }
 
-.ticket-stub-frame {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  padding: 12px 0;
-  border: 1px solid var(--cream);
-  font-size: 12px;
-  white-space: nowrap;
+/* Holes are cut through the paper, so the map shows through them. */
+.ticket-end {
+  position: relative;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--paper);
+  mask: radial-gradient(
+      circle at 0 50%,
+      transparent calc(var(--hole) - 1px),
+      #000 var(--hole)
+    )
+    0 0 / 100% 16px;
 }
 
-.ticket-stub-name {
-  /* Reads upwards. (sideways-lr is neater, but older Safaris lack it.) */
-  writing-mode: vertical-rl;
-  transform: rotate(180deg);
-  font: 15px / 1.4 var(--font-display);
-  letter-spacing: 0.2em;
+.ticket-barcode {
+  /* Out of the flow, so the bars stretch to the ticket and never the reverse */
+  position: absolute;
+  inset: 18px 14px 18px 20px;
+  width: calc(100% - 34px);
+  height: calc(100% - 36px);
+  fill: var(--paper-text);
 }
 
 /* 44px to tap, with a smaller circle drawn inside. */
 .ticket-close {
   position: absolute;
-  top: -6px;
-  right: -6px;
+  z-index: 2;
+  top: -14px;
+  right: -14px;
   width: 44px;
   height: 44px;
   padding: 0;
@@ -138,12 +264,165 @@
 .ticket-close svg {
   display: block;
   margin: auto;
-  width: 28px;
-  fill: var(--cream);
-  stroke: var(--ink);
-  stroke-width: 1.5px;
+  width: 30px;
+  fill: var(--strip);
+  stroke: var(--strip-text);
+  stroke-width: 1.75px;
 }
 
 .ticket-close:focus-visible {
   outline-offset: -3px;
+}
+
+/* Upright phone: image on top, and a shallower information panel. */
+@media (max-width: 680px) and (min-height: 561px) {
+  .ticket {
+    --end-width: 46px;
+    grid-template: 132px auto / 30px 1fr var(--end-width);
+    min-height: 0;
+  }
+
+  .ticket-strip {
+    grid-row: 1 / 3;
+  }
+
+  .ticket-strip span {
+    font-size: 14px;
+  }
+
+  .ticket-image {
+    grid-column: 2 / 4;
+    border-radius: 0 var(--radius) 0 0;
+  }
+
+  .ticket-poster {
+    --title-size: 26px;
+  }
+
+  .ticket-poster.is-long {
+    --title-size: 21px;
+  }
+
+  .ticket-poster.is-very-long {
+    --title-size: 16px;
+    padding: 18px;
+  }
+
+  /* No room for both, and the panel below names the theatre. */
+  .ticket-poster.is-very-long span {
+    display: none;
+  }
+
+  .ticket-info {
+    padding: 12px 10px 10px 14px;
+  }
+
+  .ticket h2 {
+    margin: 8px 0 6px;
+    font-size: 25px;
+  }
+
+  .ticket h2.is-long {
+    font-size: 21px;
+  }
+
+  .ticket h2.is-very-long {
+    font-size: 17px;
+  }
+
+  .ticket-source {
+    font-size: 13px;
+  }
+
+  .ticket-end {
+    border-radius: 0 0 var(--radius) 0;
+  }
+
+  .ticket-barcode {
+    inset: 14px 10px 14px 14px;
+    width: calc(100% - 24px);
+    height: calc(100% - 28px);
+  }
+}
+
+/* Small phones: leaves room for the drawer and rope above an open ticket. */
+@media (max-width: 680px) and (min-height: 561px) and (max-height: 760px) {
+  .ticket {
+    grid-template-rows: 104px auto;
+  }
+}
+
+/* Phone on its side */
+@media (max-height: 560px) {
+  .ticket {
+    --end-width: 38px;
+    grid-template-columns: 26px 0.78fr 1fr var(--end-width);
+    min-height: 176px;
+  }
+
+  .ticket-strip span {
+    font-size: 13px;
+    letter-spacing: 0.14em;
+  }
+
+  .ticket-poster {
+    --title-size: 22px;
+
+    gap: 6px;
+    padding: 18px;
+  }
+
+  .ticket-poster::before {
+    inset: 7px;
+  }
+
+  .ticket-poster.is-long {
+    --title-size: 17px;
+  }
+
+  .ticket-poster.is-very-long {
+    --title-size: 13px;
+  }
+
+  .ticket-poster span {
+    font-size: 14px;
+  }
+
+  .ticket-poster span::before,
+  .ticket-poster span::after {
+    content: none;
+  }
+
+  .ticket-info {
+    padding: 10px 4px 8px 12px;
+    font-size: 16px;
+  }
+
+  .ticket h2 {
+    margin: 7px 0 5px;
+    font-size: 22px;
+  }
+
+  .ticket h2.is-long {
+    font-size: 18px;
+  }
+
+  .ticket h2.is-very-long {
+    font-size: 15px;
+  }
+
+  .ticket-venue strong {
+    font-size: 17px;
+  }
+
+  .ticket-source {
+    padding-top: 6px;
+    font-size: 12.5px;
+  }
+
+  .ticket-barcode {
+    inset: 14px 8px 12px 14px;
+    width: calc(100% - 22px);
+    height: calc(100% - 26px);
+  }
 }

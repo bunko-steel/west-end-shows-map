@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { expect } from "@playwright/test";
 
-const readData = (name) =>
+export const readData = (name) =>
   JSON.parse(
     fs.readFileSync(new URL(`../../data/${name}.json`, import.meta.url), "utf-8")
   );

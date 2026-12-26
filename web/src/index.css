@@ -4,10 +4,6 @@
   --font-body: "Cormorant Garamond", serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
 
-  /* Shadows take their tint from the ink instead of plain black or grey. */
-  --shadow: 0 10px 24px color-mix(in srgb, var(--ink) 38%, transparent);
-
-  --rule: 1.5px solid var(--ink);
   --radius: 8px;
 
   /* Everything on the page lines up with one of these two edges. */
@@ -29,7 +25,7 @@
 
 body {
   margin: 0;
-  background: var(--parchment, #f2ebda);
+  background: var(--land, #391113); /* the default theme, before it loads */
   /* Dragging must never highlight text. The ticket card opts back in. */
   -webkit-user-select: none;
   user-select: none;
@@ -42,9 +38,9 @@ p {
 
 a:focus-visible,
 button:focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
-  box-shadow: 0 0 0 3px var(--parchment);
+  box-shadow: 0 0 0 3px var(--focus-halo);
 }
 
 @media (prefers-reduced-motion: reduce) {

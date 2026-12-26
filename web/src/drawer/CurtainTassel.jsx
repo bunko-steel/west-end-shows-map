@@ -307,8 +307,8 @@ function CurtainTassel({ onPullStart, onPullMove, onPullEnd }) {
     >
       {/* What you can grab: a comfortable width, but not the whole corner. */}
       <rect x={CX - 24} width="48" height={HEIGHT} fill="transparent" />
-      <g stroke="var(--ink)" strokeWidth="1" strokeLinejoin="round">
-        <g ref={ropeRef} fill="var(--curtain-red)">
+      <g stroke="var(--rope-edge)" strokeWidth="1" strokeLinejoin="round">
+        <g ref={ropeRef} fill="var(--rope)">
           {Array.from({ length: ROPE_SEGMENT_COUNT }, (_, i) => (
             <path key={i} />
           ))}
@@ -319,19 +319,19 @@ function CurtainTassel({ onPullStart, onPullMove, onPullEnd }) {
               <path
                 key={`${strand.key}-${i}`}
                 d={seg.pathD}
-                fill="var(--curtain-red)"
+                fill="var(--rope)"
               />
             ))
           )}
           <circle
             r={RING_R}
             fill="none"
-            stroke="var(--brass)"
+            stroke="var(--rope-metal)"
             strokeWidth="2.8"
           />
         </g>
         {coil.map((seg, i) => (
-          <path key={`coil-${i}`} d={seg.pathD} fill="var(--brass)" />
+          <path key={`coil-${i}`} d={seg.pathD} fill="var(--rope-metal)" />
         ))}
       </g>
     </svg>
