@@ -4,13 +4,11 @@ An illustrated, interactive map of London's West End that shows what's on at 42 
 
 **[Open the map](https://west-end-shows-map-web.vercel.app)**
 
-![The map in its Opening Night style, with the Lyceum Theatre chosen and its ticket open](docs/opening-night.webp)
-
-- Choose a theatre to see what's on, on a ticket.
-- Search for a show, theatre or tube station. Typos and old theatre names work too.
-- Show only musicals, plays or other productions, or let **Surprise me** pick.
-- Switch between six map styles.
-- Pull the rope to open the Explore drawer.
+- Choose a theatre to see what's on
+- Search for a show, theatre or tube station
+- Show musicals, plays or other productions, or let **Surprise me** pick
+- Switch between six map styles
+- Pull the rope to open the Explore drawer
 
 Built with React, Vite and D3, with the map drawn on canvas and a set of Node.js scripts to collect the data.
 
@@ -28,7 +26,6 @@ flowchart LR
 
 The website never contacts Wikipedia itself. A weekly GitHub Actions job reads each theatre's page and opens a pull request if anything has changed, so a bad edit or a misread page can't go straight to visitors.
 
-Sources can also disagree. Wikidata has listed _Harry Potter and the Cursed Child_, a play, as a musical. A show is therefore only labelled as a musical, play or opera when two sources agree and none disagrees. The rest are settled by hand.
 
 ## The rope
 
@@ -81,7 +78,7 @@ Straight lines between 12 points would look jagged, so they are joined by a **Ca
 
 The dark lines of the twist are then placed at equal distances along the curve and drawn across it, so the pattern bends with the rope.
 
-### Keeping it smooth
+### Keeping it smooth - clunkiness begone!
 
 - **Equal steps.** The physics always moves in steps of 1/60 of a second, so the rope behaves the same on a 60 Hz and a 120 Hz screen.
 - **No React while it moves.** Each frame updates the drawing directly, instead of asking React to compare the page 60 times a second.
@@ -89,19 +86,11 @@ The dark lines of the twist are then placed at equal distances along the curve a
 
 ## Drawing the map
 
-There are no map images behind the six styles. Code draws all of them from the same street, park and river data.
-
-![The six map styles: Opening Night, Matinée, Paper Theatre, Burgundy and Gold, Royal Blue, and Red and Ink](docs/styles.webp)
-
-Paper grain, trees and layered water are too slow to redraw on every frame. The map is therefore cut into square tiles, which a **web worker** draws in the background. While you drag or zoom, the page only moves finished tiles. When you stop, it draws sharp ones for the new zoom level and fades them in. A small overview of the whole map lies underneath, so a gap looks soft for a moment instead of blank.
+Some of the map styles contain paper grain, trees and layered water and it's too slow to redraw on every frame. The map is therefore cut into square tiles, which a **web worker** draws in the background. 
 
 Random details, such as the trees, are calculated from their position on the map. They come out the same every time, so they don't jump when a tile is redrawn.
 
-The edge of the map must never show, whatever the shape of the window. For a window of $w \times h$ pixels and a map of $W \times H$ metres, the smallest zoom allowed is:
-
-```math
-k_{\min} = \max\left(\frac{w}{W},\; \frac{h}{H}\right)
-```
+Edge of map is bigger than what's shown, so that user doesn't see unrendered bits.
 
 ## Running it
 
