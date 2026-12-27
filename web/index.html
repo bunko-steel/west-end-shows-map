@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en-GB">
+<html lang="en-GB" data-failed="The streets couldn’t load.">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -34,13 +34,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- "print" until loaded, so slow fonts never hold up the page. Safari
-         applies no styles at all while an ordinary stylesheet is pending. -->
+         applies no styles at all while an ordinary stylesheet is pending.
+         shared/pageGuard.js then turns it on. -->
     <link
       href="https://fonts.googleapis.com/css2?family=Limelight&family=Rye&family=Cormorant+Garamond:ital,wght@0,600;1,600&display=swap"
       rel="stylesheet"
       data-fonts
       media="print"
-      onload="this.media = 'all'"
     />
   </head>
   <body>
