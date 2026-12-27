@@ -6,6 +6,7 @@
     "geocode": "node geocode.js",
     "add-titles": "node addWikipediaTitles.js",
     "scrape": "node scrapeShows.js",
+    "test": "node --test \"tests/*.test.js\"",
     "fetch-map-data": "node fetchMapData.js",
     "verify-coords": "node verifyCoords.js",
     "discover-theatres": "node discoverTheatres.js",

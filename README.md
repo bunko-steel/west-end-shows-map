@@ -26,6 +26,25 @@ npm run dev -w web
 `web/` is the site, `scraper/` collects the data, and `data/` is what they share.
 Other commands and the project's rules are in [CLAUDE.md](CLAUDE.md).
 
+## Weekly listings
+
+Every Monday at 04:37 UTC, a GitHub Actions job reads what each theatre is showing
+from Wikipedia. If anything changed, it opens a pull request called "Update the show
+listings", with a link to every theatre's page. **Nothing changes on the site until it is
+merged.**
+
+- If last week's pull request is still open, it is updated. Don't add commits to its
+  branch: the job rebuilds it, and stops if it finds someone else's work there.
+- If only the date would change, there is no pull request, unless the date on the site
+  is over 4 weeks old.
+- A theatre that can't be read keeps its last good entry, and the pull request says so.
+- If the results look broken, such as more than a quarter of the shows disappearing at
+  once, the job fails and changes nothing. If the change turns out to be real, run
+  `npm run scrape -w scraper -- --accept-big-changes` and commit the result yourself.
+- To run it now: **Actions > Weekly listings > Run workflow**.
+- GitHub turns off scheduled jobs in a public repository after 60 days without activity.
+  The same page then has a button to turn it back on.
+
 ## Map styles
 
 The map has six illustrated styles: Opening Night (the default), Matinée, Paper

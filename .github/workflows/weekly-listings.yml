@@ -1,0 +1,83 @@
+# Updates data/shows.json once a week and opens a pull request to approve.
+# It never pushes to main and never merges. See "Weekly listings" in README.md.
+name: Weekly listings
+
+on:
+  schedule:
+    # Mondays at 04:37 UTC: after the weekend, when most runs end, and away from
+    # the hour, when GitHub is busiest and starts jobs late.
+    - cron: "37 4 * * 1"
+  workflow_dispatch: # the "Run workflow" button
+
+# Nothing by default. The job below asks for what it needs.
+permissions: {}
+
+# Two runs at once would fight over the same branch.
+concurrency:
+  group: weekly-listings
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update listings
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write # push the weekly-listings branch
+      pull-requests: write # open or update the pull request
+    steps:
+      # Pinned to a commit, because a version tag can be moved to other code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0 # to tell this job's commits from anyone else's
+          persist-credentials: false # only the steps that need the token get it
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Look for last week's pull request
+        id: last
+        run: .github/scripts/listings-pull-request.sh find
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Read the listings
+        id: listings
+        run: |
+          node scraper/weeklyListings.js --out "$RUNNER_TEMP" \
+            ${LAST_WEEK:+--last-week "$LAST_WEEK"}
+        env:
+          LAST_WEEK: ${{ steps.last.outputs.last_week }}
+
+      # Checked here, because a pull request opened with GitHub's own token
+      # doesn't start other workflows.
+      - name: Test the scraper
+        if: steps.listings.outputs.publish == 'true'
+        run: npm test -w scraper
+      - name: Lint
+        if: steps.listings.outputs.publish == 'true'
+        run: npm run lint -w web
+      - name: Build
+        if: steps.listings.outputs.publish == 'true'
+        run: npm run build -w web
+      - name: Install test browsers
+        if: steps.listings.outputs.publish == 'true'
+        working-directory: web
+        run: npx playwright install --with-deps --no-shell chromium webkit
+      # Only the tests that the listings can affect. The retries are for web
+      # fonts, which sometimes load too slowly.
+      - name: Test the site with the new listings
+        if: steps.listings.outputs.publish == 'true'
+        run: npm run test:layout -w web -- listings layout --retries=2
+
+      - name: Open or update the pull request
+        if: steps.listings.outputs.publish == 'true'
+        run: .github/scripts/listings-pull-request.sh publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAST_HEAD: ${{ steps.last.outputs.head }}

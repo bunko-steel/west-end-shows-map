@@ -11,6 +11,7 @@ import {
   ropePoint,
   saveScreenshot,
   theatres,
+  useSampleListings,
   waitForDrawer,
   waitForMap,
 } from "./helpers";
@@ -25,6 +26,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("dragging the map or rope never selects text", async ({ page }) => {
+  await useSampleListings(page);
   await openMap(page);
   await openCard(page);
   const selected = () => page.evaluate(() => String(getSelection()));

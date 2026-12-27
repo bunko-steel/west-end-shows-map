@@ -23,6 +23,42 @@ export const project = ({ lat, lng }) => ({
   y: (bounds.maxLat - lat) * METRES_PER_DEGREE,
 });
 
+/**
+ * Today's shows change every week, so tests that name one use these instead:
+ * a copy of the listings from December 2026. Real ones: listings.spec.js.
+ */
+const SAMPLE = JSON.parse(
+  fs.readFileSync(new URL("./sampleListings.json", import.meta.url), "utf-8")
+).shows;
+export const sampleListings = theatres.map(
+  ({ id }) =>
+    SAMPLE.find((show) => show.theatreId === id) ??
+    { theatreId: id, showName: null, type: null, status: null }
+);
+
+/**
+ * Swaps the listings in the built site for the sample ones, before the page
+ * opens. `names` gives some theatres another show: { lyceum: "Cats" }.
+ */
+export async function useSampleListings(page, names = {}) {
+  const listings = sampleListings.map((show) => ({
+    ...show,
+    showName: names[show.theatreId] ?? show.showName,
+  }));
+  const assets = new URL("./build/assets/", import.meta.url);
+  const real = /shows:\[\{theatreId:.*?\}\]/s;
+  for (const name of fs.readdirSync(assets).filter((n) => n.endsWith(".js"))) {
+    const code = fs.readFileSync(new URL(name, assets), "utf-8");
+    if (!real.test(code)) continue;
+    const body = code.replace(real, () => `shows:${JSON.stringify(listings)}`);
+    await page.route(`**/assets/${name}`, (route) =>
+      route.fulfill({ contentType: "text/javascript", body })
+    );
+    return;
+  }
+  throw new Error("Couldn't find the listings in the built site");
+}
+
 /** Chooses a theme before the page opens, as if it had been saved earlier. */
 export const setTheme = (page, id) =>
   page.addInitScript((theme) => {
@@ -318,3 +354,71 @@ export const inspectChosen = (page) =>
       );
     return { covers, isInside };
   });
+
+/** Nothing cut off, squashed, too small, or hidden behind something else. */
+export async function expectSoundTicket(page, where) {
+  const faults = await page.evaluate(() => {
+    const found = [];
+    const ticket = document.querySelector(".ticket");
+    const outer = ticket.getBoundingClientRect();
+    const parts = ticket.querySelectorAll("*:not(svg *)");
+    for (const el of parts) {
+      if (el.getClientRects().length === 0) continue; // not shown
+      const name = `${el.tagName} .${el.className}`;
+      const box = el.getBoundingClientRect();
+      const isClose = el.closest(".ticket-close");
+      const isInside =
+        box.left >= outer.left - 1 &&
+        box.right <= outer.right + 1 &&
+        box.top >= outer.top - 1 &&
+        box.bottom <= outer.bottom + 1;
+      if (!isInside && !isClose) found.push(`${name} sticks out`);
+      if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) {
+        found.push(`${name} is cut off sideways`);
+      }
+      if (parseFloat(getComputedStyle(el).fontSize) < 12) {
+        found.push(`${name} is under 12px`);
+      }
+    }
+    // Wrapped tightly, a long word can still run out of the panel.
+    const info = ticket.querySelector(".ticket-info").getBoundingClientRect();
+    for (const el of ticket.querySelectorAll(".ticket-info > *")) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      if (range.getBoundingClientRect().right > info.right) {
+        found.push(`"${el.textContent}" runs out of the panel`);
+      }
+    }
+    // The typographic design: inside its frame.
+    const poster = ticket.querySelector(".ticket-poster");
+    const frame = poster?.getBoundingClientRect();
+    for (const el of poster?.children ?? []) {
+      const { top, bottom, height } = el.getBoundingClientRect();
+      if (height && (top < frame.top + 12 || bottom > frame.bottom - 12)) {
+        found.push(`"${el.textContent}" runs over the frame`);
+      }
+    }
+    for (const el of ticket.querySelectorAll(".ticket-poster strong, h2")) {
+      for (const word of el.textContent.matchAll(/[^\s-]+/g)) {
+        const range = document.createRange();
+        range.setStart(el.firstChild, word.index);
+        range.setEnd(el.firstChild, word.index + word[0].length);
+        if (range.getClientRects().length > 1) {
+          found.push(`"${word[0]}" is split in two`);
+        }
+      }
+    }
+    const close = ticket.querySelector(".ticket-close");
+    const { x, y, width, height } = close.getBoundingClientRect();
+    const top = document.elementFromPoint(x + width / 2, y + height / 2);
+    if (!close.contains(top)) found.push("the close button is covered");
+    if (width < 44 || height < 44) found.push("the close button is small");
+    return found;
+  });
+  expect(faults, where).toEqual([]);
+
+  const { width, height } = page.viewportSize();
+  const card = await page.locator(".ticket").boundingBox();
+  const share = (card.width * card.height) / (width * height);
+  expect(share, `${where}: share of the window`).toBeLessThan(0.45);
+}

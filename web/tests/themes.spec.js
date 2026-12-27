@@ -13,6 +13,7 @@ import {
   setTheme,
   showPlace,
   theatres,
+  useSampleListings,
   waitForDrawer,
   waitForMap,
   world,
@@ -167,6 +168,7 @@ for (const [id, { label }] of Object.entries(themes)) {
 test("changing theme keeps the place, ticket, filter and open drawer", async ({
   page,
 }) => {
+  await useSampleListings(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openMap(page);
   await openDrawer(page);

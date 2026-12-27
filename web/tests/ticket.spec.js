@@ -2,13 +2,16 @@ import { expect, test } from "@playwright/test";
 import { themes } from "../src/theme/themes.js";
 import {
   expectNoSidewaysScroll,
+  expectSoundTicket,
   expectTidyLayout,
   openCard,
   openDrawer,
   openMap,
   readData,
+  sampleListings,
   saveScreenshot,
   theatres,
+  useSampleListings,
 } from "./helpers";
 
 const SIZES = {
@@ -18,9 +21,8 @@ const SIZES = {
   ultrawide: [3440, 1440],
 };
 
-const { shows } = readData("shows");
 const { photos } = readData("photos");
-const showAt = (id) => shows.find((show) => show.theatreId === id);
+const showAt = (id) => sampleListings.find((show) => show.theatreId === id);
 const hasPhoto = (id) => photos.some((photo) => photo.theatreId === id);
 const pick = (test) => theatres.find(({ id }) => test(id)).name;
 
@@ -33,89 +35,12 @@ const LONG_TITLE =
 const useTheme = (page, id) =>
   page.addInitScript((id) => localStorage.setItem("west-end-theme", id), id);
 
-/** Swaps one show's name in the built site, as if Wikipedia listed it. */
-async function renameShow(page, from, to) {
-  await page.route("**/assets/*.js", async (route) => {
-    const response = await route.fetch();
-    const body = await response.text();
-    await route.fulfill({ response, body: body.replaceAll(from, to) });
-  });
-}
-
-/** Nothing cut off, squashed, too small, or hidden behind something else. */
-async function expectSoundTicket(page, where) {
-  const faults = await page.evaluate(() => {
-    const found = [];
-    const ticket = document.querySelector(".ticket");
-    const outer = ticket.getBoundingClientRect();
-    const parts = ticket.querySelectorAll("*:not(svg *)");
-    for (const el of parts) {
-      if (el.getClientRects().length === 0) continue; // not shown
-      const name = `${el.tagName} .${el.className}`;
-      const box = el.getBoundingClientRect();
-      const isClose = el.closest(".ticket-close");
-      const isInside =
-        box.left >= outer.left - 1 &&
-        box.right <= outer.right + 1 &&
-        box.top >= outer.top - 1 &&
-        box.bottom <= outer.bottom + 1;
-      if (!isInside && !isClose) found.push(`${name} sticks out`);
-      if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) {
-        found.push(`${name} is cut off sideways`);
-      }
-      if (parseFloat(getComputedStyle(el).fontSize) < 12) {
-        found.push(`${name} is under 12px`);
-      }
-    }
-    // Wrapped tightly, a long word can still run out of the panel.
-    const info = ticket.querySelector(".ticket-info").getBoundingClientRect();
-    for (const el of ticket.querySelectorAll(".ticket-info > *")) {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      if (range.getBoundingClientRect().right > info.right) {
-        found.push(`"${el.textContent}" runs out of the panel`);
-      }
-    }
-    // The typographic design: inside its frame.
-    const poster = ticket.querySelector(".ticket-poster");
-    const frame = poster?.getBoundingClientRect();
-    for (const el of poster?.children ?? []) {
-      const { top, bottom, height } = el.getBoundingClientRect();
-      if (height && (top < frame.top + 12 || bottom > frame.bottom - 12)) {
-        found.push(`"${el.textContent}" runs over the frame`);
-      }
-    }
-    for (const el of ticket.querySelectorAll(".ticket-poster strong, h2")) {
-      for (const word of el.textContent.matchAll(/[^\s-]+/g)) {
-        const range = document.createRange();
-        range.setStart(el.firstChild, word.index);
-        range.setEnd(el.firstChild, word.index + word[0].length);
-        if (range.getClientRects().length > 1) {
-          found.push(`"${word[0]}" is split in two`);
-        }
-      }
-    }
-    const close = ticket.querySelector(".ticket-close");
-    const { x, y, width, height } = close.getBoundingClientRect();
-    const top = document.elementFromPoint(x + width / 2, y + height / 2);
-    if (!close.contains(top)) found.push("the close button is covered");
-    if (width < 44 || height < 44) found.push("the close button is small");
-    return found;
-  });
-  expect(faults, where).toEqual([]);
-
-  const { width, height } = page.viewportSize();
-  const card = await page.locator(".ticket").boundingBox();
-  const share = (card.width * card.height) / (width * height);
-  expect(share, `${where}: share of the window`).toBeLessThan(0.45);
-}
-
 for (const [themeId, { label }] of Object.entries(themes)) {
   for (const [sizeName, [width, height]] of Object.entries(SIZES)) {
     test(`${label}, ${sizeName}: every kind of ticket`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await useTheme(page, themeId);
-      await renameShow(page, showAt("savoy").showName, LONG_TITLE);
+      await useSampleListings(page, { savoy: LONG_TITLE });
       // One theatre's photo fails to load.
       await page.route("**/assets/palace-*.webp", (route) => route.abort());
       await openMap(page);
@@ -181,26 +106,6 @@ test("a photo loads only when needed, credited, without moving anything", async 
     "href",
     record.page
   );
-});
-
-test("the ticket has the right details, and no invented ones", async ({
-  page,
-}) => {
-  await openMap(page);
-  const ticket = page.locator(".ticket");
-  for (const { id, name } of theatres) {
-    const { showName, type, status } = showAt(id);
-    // Set directly: 42 tickets, and the opening itself is tested elsewhere.
-    await page.getByRole("button", { name: new RegExp(`^${name},`) }).focus();
-    await page.keyboard.press("Enter");
-    await expect(ticket.locator("h2")).toHaveText(showName ?? name);
-    await expect(ticket.locator(".ticket-type")).toHaveText(type ? [type] : []);
-    await expect(ticket.locator(".ticket-tags")).toContainText(
-      showName ? "Now playing" : (status ?? "No show listed")
-    );
-    await expect(ticket.locator(".ticket-venue")).toContainText("London");
-    await expect(ticket).not.toContainText(/stub|\bseat|\brow\b|\bgate|£/i);
-  }
 });
 
 test("the theme switcher names each theme and works by keyboard", async ({

@@ -1,0 +1,257 @@
+{
+  "lastUpdated": "2026-12-26T19:45:34.547Z",
+  "shows": [
+    {
+      "theatreId": "lyceum",
+      "showName": "The Lion King",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "palace",
+      "showName": "Harry Potter and the Cursed Child",
+      "type": "PLAY",
+      "status": null
+    },
+    {
+      "theatreId": "apollo",
+      "showName": "Derren Brown: Only Human",
+      "type": "OTHER",
+      "status": null
+    },
+    {
+      "theatreId": "gielgud",
+      "showName": "Oliver!",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "lyric",
+      "showName": "Hadestown",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "sondheim",
+      "showName": "Les Misérables",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "shaftesbury",
+      "showName": "Avenue Q",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "phoenix",
+      "showName": "Stranger Things: The First Shadow",
+      "type": "PLAY",
+      "status": null
+    },
+    {
+      "theatreId": "garrick",
+      "showName": "One Day: The Musical",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "wyndhams",
+      "showName": "Christmas Carol Goes Wrong",
+      "type": "PLAY",
+      "status": null
+    },
+    {
+      "theatreId": "noel-coward",
+      "showName": "Into the Woods",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "tom-stoppard",
+      "showName": "Rent",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "ambassadors",
+      "showName": "Paranormal Activity",
+      "type": "PLAY",
+      "status": null
+    },
+    {
+      "theatreId": "st-martins",
+      "showName": "The Mousetrap",
+      "type": "PLAY",
+      "status": null
+    },
+    {
+      "theatreId": "savoy",
+      "showName": "Paddington: The Musical",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "adelphi",
+      "showName": "The Lives of Others",
+      "type": "PLAY",
+      "status": null
+    },
+    {
+      "theatreId": "vaudeville",
+      "showName": "Six",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "duchess",
+      "showName": "The Play That Goes Wrong",
+      "type": "PLAY",
+      "status": null
+    },
+    {
+      "theatreId": "aldwych",
+      "showName": "Sinatra: The Musical",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "drury-lane",
+      "showName": "Jesus Christ Superstar",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "gillian-lynne",
+      "showName": "My Neighbour Totoro",
+      "type": "PLAY",
+      "status": null
+    },
+    {
+      "theatreId": "prince-of-wales",
+      "showName": "The Book of Mormon",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "criterion",
+      "showName": "Titanique",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "her-majestys",
+      "showName": "The Phantom of the Opera",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "victoria-palace",
+      "showName": "Hamilton",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "dominion",
+      "showName": "The Devil Wears Prada",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "london-palladium",
+      "showName": "Cinderella",
+      "type": "OTHER",
+      "status": null
+    },
+    {
+      "theatreId": "apollo-victoria-theatre",
+      "showName": "Wicked",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "arts-theatre",
+      "showName": null,
+      "type": null,
+      "status": "Closed for a two-year rebuild"
+    },
+    {
+      "theatreId": "cambridge-theatre",
+      "showName": "Matilda the Musical",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "fortune-theatre",
+      "showName": "Operation Mincemeat",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "harold-pinter-theatre",
+      "showName": "The Cherry Orchard",
+      "type": "PLAY",
+      "status": null
+    },
+    {
+      "theatreId": "london-coliseum",
+      "showName": null,
+      "type": null,
+      "status": null
+    },
+    {
+      "theatreId": "novello-theatre",
+      "showName": "Mamma Mia!",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "peacock-theatre",
+      "showName": null,
+      "type": null,
+      "status": "Closed in March 2026 for repairs"
+    },
+    {
+      "theatreId": "piccadilly-theatre",
+      "showName": "Moulin Rouge!",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "playhouse-theatre",
+      "showName": "Cabaret",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "prince-edward-theatre",
+      "showName": "Beetlejuice",
+      "type": "MUSICAL",
+      "status": null
+    },
+    {
+      "theatreId": "royal-opera-house",
+      "showName": null,
+      "type": null,
+      "status": null
+    },
+    {
+      "theatreId": "sohoplace",
+      "showName": null,
+      "type": null,
+      "status": null
+    },
+    {
+      "theatreId": "theatre-royal-haymarket",
+      "showName": "Bill Bailey: Vaudevillean",
+      "type": "OTHER",
+      "status": null
+    },
+    {
+      "theatreId": "trafalgar-theatre",
+      "showName": "Oh, Mary!",
+      "type": "PLAY",
+      "status": null
+    }
+  ]
+}

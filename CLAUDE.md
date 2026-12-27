@@ -7,7 +7,8 @@ styles. `web/` is a React + Vite site,
 ## Git
 
 Don't stage, commit, push or deploy. Leave every change uncommitted: the owner
-reviews and commits it. Creating and switching branches is fine.
+reviews and commits it. Creating and switching branches is fine. The only exception is
+the weekly job on GitHub, which commits to its own `weekly-listings` branch.
 
 ## Commands (from the repo root)
 
@@ -21,6 +22,7 @@ reviews and commits it. Creating and switching branches is fine.
 - `npm run check-photos -w web`: only the photo licences and credits, in seconds
 - `npm run fetch-map-data -w scraper`, **then** `npm run fetch-tube-data -w scraper`
 - `npm run scrape -w scraper`: update the shows, and list what changed
+- `npm test -w scraper`: the weekly job's decisions, on made-up theatres, in seconds
 - `npm run fetch-photos -w scraper`: save the photos listed in `photos.json`
 - `npm run social-preview -w web`: remake the sharing image (needs `dev` running)
 - `npm run theme-previews -w web`: remake the switcher's little maps (also needs `dev`)
@@ -31,9 +33,17 @@ reviews and commits it. Creating and switching branches is fine.
 
 Take screenshots while you work, not only at the end, and use them to find and
 fix anything cramped, dull or hard to read. Passing checks don't show ugliness.
-They are for your own checking: don't show or list them in your summary. Keep
-them in a git-ignored folder (`web/tests/screenshots/`), and delete temporary
-ones when you finish.
+They are for your own checking: don't show or list them in your summary.
+
+## Temporary files and new tests
+
+Put one-off scripts, screenshots, logs and test output in web/tests/tmp/, and delete
+them when you finish. Never leave them anywhere else. Don't create new permanent test
+files without asking the owner first. If a feature needs a lasting check, add a short one
+to the existing test file that fits best, and mention it in the summary.
+
+The Playwright suite still writes to `web/tests/screenshots/`, `results/` and `build/`,
+which are git-ignored too. Delete what it leaves there as well.
 
 ## Map coverage rule
 
@@ -133,6 +143,22 @@ never load for ever. `web/tests/loading.spec.js` breaks each file in turn.
   If unsure, leave it out, and the ticket shows its typographic design.
 - `data/photos.json` is the only record of photos and credits. The rules are in
   `scraper/lib/photoRules.js`. Never hide the credit on the ticket.
+
+## Weekly listings job
+
+`.github/workflows/weekly-listings.yml` runs `scraper/weeklyListings.js`, then the
+checks, then `.github/scripts/listings-pull-request.sh`.
+
+- It must never push to `main` or merge. Only that script touches branches, and only it
+  is given the token. Keep the permissions as they are, and use no personal tokens.
+- Reading and judging the listings is shared with `npm run scrape`, in
+  `scraper/lib/listings.js`. The limits for "broken" are there, with the reasons.
+- A theatre page with no "production" line couldn't be read, and keeps its old entry. An
+  empty line means no show.
+- Wikipedia's words are untrusted: `scraper/lib/pullRequestText.js` escapes them.
+- Pin every action to a full commit, with its version in a comment.
+- Shows change weekly, so a test that names one must call `useSampleListings()`. Only
+  `web/tests/listings.spec.js` checks the real ones, and it names none.
 
 ## Drawer, search and filter
 

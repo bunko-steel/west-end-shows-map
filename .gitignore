@@ -141,3 +141,10 @@ scraper/.cache/
 # Mock-ups for the themes: for looking at, never imported or shipped
 design-reference/
 design_reference/
+
+# Temporary work: one-off scripts, screenshots, logs and test output
+web/tests/tmp/
+
+# Playwright's usual output folders, wherever they appear
+playwright-report/
+test-results/

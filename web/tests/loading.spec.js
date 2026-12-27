@@ -9,6 +9,7 @@ import {
   openDrawer,
   openMap,
   setTheme,
+  useSampleListings,
   waitForMap,
 } from "./helpers";
 
@@ -224,6 +225,7 @@ for (const [fault, change] of Object.entries(BAD_TILES)) {
 test("theatres, search and tickets work while the streets are stuck", async ({
   page,
 }) => {
+  await useSampleListings(page);
   const unblock = await block(page, FILES["street data"], FAULTS.hanging);
   await page.goto("/");
   await expect(page.getByText("Drawing the streets…")).toBeVisible();

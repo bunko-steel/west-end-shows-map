@@ -12,18 +12,21 @@ import {
   openDrawer,
   openMap,
   project,
-  readData,
   ropePoint,
+  sampleListings,
   saveScreenshot,
   setTheme,
   stations,
   theatres,
+  useSampleListings,
   waitForDrawer,
   waitForMap,
   world,
 } from "./helpers";
 
-const SHOWS = readData("shows").shows.filter((show) => show.showName);
+const SHOWS = sampleListings.filter((show) => show.showName);
+test.beforeEach(({ page }) => useSampleListings(page));
+
 const themeIds = Object.keys(themes);
 
 const field = (page) => page.getByRole("combobox");

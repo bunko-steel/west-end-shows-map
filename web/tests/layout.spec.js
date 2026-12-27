@@ -14,6 +14,7 @@ import {
   showPlace,
   stations,
   theatres,
+  useSampleListings,
   waitForMap,
   watchResizes,
   world,
@@ -144,6 +145,7 @@ for (const [width, height] of [[390, 844], [844, 390], [1440, 900]]) {
 }
 
 test("live resize keeps the place, zoom, card and drawer", async ({ page }) => {
+  await useSampleListings(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openMap(page);
   await openDrawer(page);
