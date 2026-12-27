@@ -137,3 +137,7 @@ dist
 
 # Raw Overpass replies, kept for reprocessing (scraper/lib/overpass.js)
 scraper/.cache/
+
+# Mock-ups for the themes: for looking at, never imported or shipped
+design-reference/
+design_reference/

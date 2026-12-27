@@ -1,0 +1,70 @@
+/* Printed from carved blocks, whose edges never come out quite straight. */
+
+[data-theme="ink"] {
+  --radius: 0px;
+  --title-size: clamp(26px, 3.8vw, 42px);
+  --title-padding: 16px;
+}
+
+@media (max-height: 560px) {
+  [data-theme="ink"] {
+    --title-size: 24px;
+    --title-padding: 11px;
+  }
+}
+
+@media (max-width: 680px) and (min-height: 561px) {
+  [data-theme="ink"] {
+    --title-size: clamp(22px, 7.6vw, 34px);
+  }
+}
+
+[data-theme="ink"] .map-title::before {
+  inset: 0 -4px 0 0;
+  background: var(--marker);
+  mask: none;
+  clip-path: polygon(
+    0.3% 2%, 7% 0, 16% 2.5%, 31% 0.8%, 44% 2%, 58% 0, 71% 2.2%, 86% 0.6%, 99.6% 1.6%,
+    100% 18%, 99.5% 37%, 99.9% 60%, 99.4% 81%, 99.8% 99%,
+    91% 97.8%, 78% 100%, 63% 98%, 49% 99.6%, 35% 97.8%, 22% 100%, 9% 98.2%, 0.2% 99.4%,
+    0.5% 79%, 0 58%, 0.5% 35%
+  );
+}
+
+/* The bar's ink is behind it, so that a focus ring keeps its own shape. */
+[data-theme="ink"] .drawer {
+  box-shadow: none;
+}
+
+[data-theme="ink"] .drawer-bar {
+  isolation: isolate;
+  background: none;
+}
+
+[data-theme="ink"] .drawer-bar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(var(--bar-trim) 0 0) 0 calc(100% - 4px) / 100% 2px
+      no-repeat,
+    var(--bar);
+  clip-path: polygon(
+    0 0, 100% 0, 99.6% 34%, 100% 63%, 99.5% 98%,
+    88% 100%, 73% 97.5%, 57% 100%, 41% 98%, 24% 100%, 9% 97.8%, 0.3% 100%,
+    0.4% 61%, 0 32%
+  );
+}
+
+[data-theme="ink"] .drawer-panel {
+  border: 2.5px solid var(--frame);
+  border-bottom: none;
+}
+
+[data-theme="ink"] .ticket {
+  filter: drop-shadow(5px 6px 0 var(--strip));
+}
+
+[data-theme="ink"] .ticket-strip {
+  box-shadow: inset -4px 0 var(--marker);
+}

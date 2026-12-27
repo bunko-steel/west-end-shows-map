@@ -133,18 +133,29 @@ export function panClearOf(point, box, margins, view, size) {
 }
 
 // Room for the title and drawer (above, or above and below on phones).
-const BOX_MARGINS = { top: 76, bottom: 60, sides: 0.075 };
+const BOX_MARGINS = { top: 92, bottom: 60, sides: 0.075 };
 
-/** The opening view: a world box, clear of the title and drawer. */
+// The furthest out the map may open. On a phone, fitting everything in would
+// make the theatres tiny and leave most without a name.
+const MIN_OPENING_SCALE = 0.36;
+
+/**
+ * The opening view: a world box, clear of the title and drawer. If it would be
+ * too small, this opens closer in on the middle of the theatres, and those
+ * around the outside are off screen.
+ */
 export function viewFromBox(box, size) {
   const { top, bottom, sides } = BOX_MARGINS;
-  const k = Math.min(
-    (size.width * (1 - 2 * sides)) / (box.maxX - box.minX),
-    Math.max(size.height - top - bottom, 1) / (box.maxY - box.minY)
-  );
+  const scales = {
+    x: (size.width * (1 - 2 * sides)) / (box.maxX - box.minX),
+    y: Math.max(size.height - top - bottom, 1) / (box.maxY - box.minY),
+  };
+  const k = Math.max(Math.min(scales.x, scales.y), MIN_OPENING_SCALE);
   const centre = {
-    x: (box.minX + box.maxX) / 2,
-    y: (box.minY + box.maxY) / 2 - (top - bottom) / 2 / k,
+    x: scales.x < k ? box.middle.x : (box.minX + box.maxX) / 2,
+    y:
+      (scales.y < k ? box.middle.y : (box.minY + box.maxY) / 2) -
+      (top - bottom) / 2 / k,
   };
   return viewFromCentre(centre, k, size);
 }
@@ -170,5 +181,6 @@ export function getCoreBox(points, leaveOut = 0.05) {
     maxX: Math.max(...xs),
     minY: Math.min(...ys),
     maxY: Math.max(...ys),
+    middle: { x: midX, y: midY },
   };
 }

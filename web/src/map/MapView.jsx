@@ -1,8 +1,8 @@
 /**
  * The page: a pannable map with the title, drawer and ticket card on top.
  *
- * Two canvases draw the streets and tube lines, and an SVG above them holds
- * everything you can read or select. All three share one camera.
+ * A canvas shows the drawn map, and an SVG above it holds everything you can
+ * read or select. Both follow one camera.
  */
 
 import {
@@ -27,13 +27,14 @@ import {
   getStationPlaces,
   getTheatrePlaces,
 } from "../search/places";
+import { useFontReady } from "../theme/fonts";
 import { useTheme } from "../theme/useTheme";
-import { buildGeometry, drawStreets, drawTubeLines } from "./baseMap";
 import { getCoreBox } from "./camera";
 import { createMapCamera } from "./createMapCamera";
 import { withIsolation } from "./labelLayout";
 import { useMapData } from "./mapData";
 import MapOverlay from "./MapOverlay";
+import { createMapPainter, getPixelRatio } from "./mapPainter";
 import MapStatus from "./MapStatus";
 import { project } from "./projection";
 import "./map.css";
@@ -68,16 +69,17 @@ function getLayoutBox({ offsetLeft, offsetTop, offsetWidth, offsetHeight }) {
 }
 
 function MapView() {
-  const { theme } = useTheme();
-  const { status, data, retry } = useMapData();
-  const geometry = useMemo(() => data && buildGeometry(data), [data]);
+  const { themeId, theme } = useTheme();
+  const isTitleReady = useFontReady(theme.displayFont);
+  const { status, data, retry, fail } = useMapData();
+  const [isDrawn, setIsDrawn] = useState(false);
 
   // Kept after closing, so the card can fade out with its text still in it.
   const [selection, setSelection] = useState({ id: null, isOpen: false });
   const selectedId = selection.isOpen ? selection.id : null;
   const cardTheatre = theatres.find((t) => t.id === selection.id);
 
-  const [showTube, setShowTube] = useState(true);
+  const [showTube, setShowTube] = useState(false);
   const [stationId, setStationId] = useState(null); // found by searching
   // The type of production picked out, or null for all. clearedFor names the
   // place that just made the filter clear itself, for a short message.
@@ -86,16 +88,14 @@ function MapView() {
   // A new object each time, so choosing the same place again goes back to it.
   const [destination, setDestination] = useState(null);
 
-  const allStations = data?.stations ?? NO_STATIONS;
-  const stations = showTube ? allStations : NO_STATIONS;
+  const stations = data?.stations ?? NO_STATIONS;
   const places = useMemo(
-    () => [...showPlaces, ...theatrePlaces, ...getStationPlaces(allStations)],
-    [allStations]
+    () => [...showPlaces, ...theatrePlaces, ...getStationPlaces(stations)],
+    [stations]
   );
 
-  const svgRef = useRef(null);
-  const streetsRef = useRef(null);
-  const tubeRef = useRef(null);
+  const surfaceRef = useRef(null);
+  const canvasRef = useRef(null);
   const overlayRef = useRef(null);
   const viewRef = useRef(null);
   const titleRef = useRef(null);
@@ -103,42 +103,43 @@ function MapView() {
   const drawerRef = useRef(null);
   const cardRef = useRef(null);
   const cameraRef = useRef(null);
-  const sceneRef = useRef({ geometry: null, theme });
+  const painterRef = useRef(null);
 
   useEffect(() => {
-    const camera = createMapCamera(svgRef.current, {
+    const painter = createMapPainter(canvasRef.current, {
+      onReady: () => setIsDrawn(true),
+    });
+    const camera = createMapCamera(surfaceRef.current, {
       initialBox,
       onChange: (view, size) => {
-        const scene = sceneRef.current;
-        if (scene.geometry) {
-          drawStreets(
-            streetsRef.current,
-            scene.geometry,
-            scene.theme,
-            view,
-            size
-          );
-          drawTubeLines(
-            tubeRef.current,
-            scene.geometry,
-            scene.theme,
-            view,
-            size
-          );
-        }
-        overlayRef.current.draw(view);
+        painter.follow(view, size);
+        overlayRef.current.draw(view, size, getPixelRatio(size));
       },
     });
+    painterRef.current = painter;
     cameraRef.current = camera;
-    // Lets the Playwright checks read and move the camera (npm run test:layout)
-    if (import.meta.env.MODE === "test") window.__mapCamera = camera;
-    return () => camera.destroy();
+    // Lets the Playwright checks read and move the map (npm run test:layout)
+    if (import.meta.env.MODE === "test") {
+      window.__mapCamera = camera;
+      window.__mapPainter = painter;
+    }
+    return () => {
+      camera.destroy();
+      painter.destroy();
+    };
   }, []);
 
   useEffect(() => {
-    sceneRef.current = { geometry, theme };
-    cameraRef.current.redraw();
-  }, [geometry, theme]);
+    painterRef.current.setLook({
+      styleId: themeId,
+      background: theme.colors.land,
+      isTubeShown: showTube,
+    });
+  }, [themeId, theme, showTube]);
+
+  useEffect(() => {
+    if (data) painterRef.current.load(data.files).catch(fail);
+  }, [data, fail]);
 
   // The drawer leaves room for the ticket where they'd otherwise overlap.
   useLayoutEffect(() => {
@@ -195,7 +196,6 @@ function MapView() {
       if (place.kind === "station") {
         setSelection((current) => ({ ...current, isOpen: false }));
         setStationId(place.id);
-        setShowTube(true); // it may have been turned off
       } else {
         handleSelect(place.id);
         // Don't lead to a theatre that the filter has faded.
@@ -234,7 +234,6 @@ function MapView() {
 
   const handleToggleTube = useCallback(() => {
     setShowTube((isShown) => !isShown);
-    setStationId(null);
   }, []);
 
   const search = useMemo(
@@ -244,10 +243,10 @@ function MapView() {
         : showPlaces,
       showType: filter.type,
       places,
-      hasStations: allStations.length > 0,
+      hasStations: stations.length > 0,
       onChoose: handleChoose,
     }),
-    [filter.type, places, allStations, handleChoose]
+    [filter.type, places, stations, handleChoose]
   );
   const types = useMemo(
     () => ({
@@ -290,12 +289,11 @@ function MapView() {
       className={`map-view ${selection.isOpen ? "has-open-card" : ""}`}
       onKeyDown={(event) => event.key === "Escape" && handleClose()}
     >
-      <div className={`map-base ${geometry ? "is-ready" : ""}`}>
-        <canvas ref={streetsRef} />
-        <canvas ref={tubeRef} style={{ opacity: showTube ? 1 : 0 }} />
+      <div className={`map-base ${isDrawn ? "is-ready" : ""}`}>
+        <canvas ref={canvasRef} />
       </div>
-      <svg
-        ref={svgRef}
+      <div
+        ref={surfaceRef}
         className="map-overlay"
         role="group"
         aria-label="Map of West End theatres"
@@ -311,7 +309,7 @@ function MapView() {
           onSelect={handleSelect}
           onKeyboardFocus={handleKeyboardFocus}
         />
-      </svg>
+      </div>
 
       <div className="map-frame" />
       <p className="map-credit">
@@ -325,10 +323,16 @@ function MapView() {
         </a>{" "}
         · <a href="/credits.html">Photo credits</a>
       </p>
-      <h1 ref={titleRef} className="map-title">
+      <h1
+        ref={titleRef}
+        className={`map-title ${isTitleReady ? "is-ready" : ""}`}
+      >
         THE WEST END
       </h1>
-      <MapStatus status={status} onRetry={retry} />
+      <MapStatus
+        status={status === "ready" && !isDrawn ? "loading" : status}
+        onRetry={retry}
+      />
       <FilterNote
         ref={noteRef}
         chosen={filter.type}

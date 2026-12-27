@@ -14,9 +14,11 @@ import {
   readData,
   ropePoint,
   saveScreenshot,
+  setTheme,
   stations,
   theatres,
   waitForDrawer,
+  waitForMap,
   world,
 } from "./helpers";
 
@@ -28,13 +30,6 @@ const rows = (page) => page.getByRole("option");
 const titles = (page) => page.locator(".place-title").allTextContents();
 const bar = (page, expanded) =>
   page.getByRole("button", { name: "Explore", expanded });
-
-async function setTheme(page, theme) {
-  await page.addInitScript(
-    (id) => localStorage.setItem("west-end-theme", id),
-    theme
-  );
-}
 
 /**
  * Measures the ring, bar and panel on every frame until told to stop. The
@@ -464,31 +459,51 @@ test("grabbing the map stops it travelling", async ({ page }) => {
   expect((await getCentre(page)).x).toBeCloseTo(held.x, 0);
 });
 
-test("tube lines turn off, and come back for a station search", async ({
+test("tube lines are off until asked for, and stations always show", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await openMap(page);
   await openDrawer(page);
-  const tube = page.getByRole("switch", { name: "Tube lines and stations" });
-  const lines = page.locator(".map-base canvas").nth(1);
-  await expect(tube).toBeChecked();
-  await tube.click();
+  await waitForDrawer(page);
+  const tube = page.getByRole("switch", { name: "Tube lines" });
   await expect(tube).not.toBeChecked();
-  await expect(page.locator(".station")).toHaveCount(0);
-  await expect(lines).toHaveCSS("opacity", "0");
+  await expect(page.locator(".station")).toHaveCount(stations.length);
 
+  // How much of the map is exactly the Central line's red, or near it?
+  const countRed = async () => {
+    await waitForMap(page);
+    return page.evaluate(() => {
+      const canvas = document.querySelector(".map-base canvas");
+      const { data } = canvas
+        .getContext("2d")
+        .getImageData(0, 0, canvas.width, canvas.height);
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+        if (r > 190 && g < 80 && b < 80) count++;
+      }
+      return count;
+    });
+  };
+  expect(await countRed()).toBe(0);
+  await tube.click();
+  await expect(tube).toBeChecked();
+  expect(await countRed()).toBeGreaterThan(300);
+  await tube.click();
+  expect(await countRed()).toBe(0);
+
+  // A search marks the station clearly, without turning the lines on.
   await field(page).fill("covent garden");
   await rows(page).filter({ hasText: "Tube station" }).click();
-  await expect(tube).toBeChecked();
-  await expect(page.locator(".station")).toHaveCount(stations.length);
-  await expect(page.locator(".station[data-highlighted]")).toHaveText(
-    "Covent Garden"
-  );
-  await expect(lines).not.toHaveCSS("opacity", "0");
+  const found = page.locator(".station[data-highlighted]");
+  await expect(found).toHaveText("Covent Garden");
+  await expect(found.locator(".station-ring")).toBeVisible();
+  await expect(tube).not.toBeChecked();
 });
 
 test("Surprise me never repeats, and Reset view goes home", async ({ page }) => {
-  await setTheme(page, "mosaic");
+  await setTheme(page, "royal");
   await page.setViewportSize({ width: 1440, height: 900 });
   await openMap(page);
   const home = await getCentre(page);
@@ -514,7 +529,7 @@ test("Surprise me never repeats, and Reset view goes home", async ({ page }) => 
   expect(now.x).toBeCloseTo(home.x, 1);
   expect(now.y).toBeCloseTo(home.y, 1);
   expect(now.k).toBeCloseTo(home.k, 4);
-  await expect(page.getByRole("radio", { name: "Mosaic Marquee" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Royal Blue" })).toBeChecked();
 });
 
 test("reduced motion moves the drawer and map at once", async ({ page }) => {

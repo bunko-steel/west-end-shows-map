@@ -1,0 +1,22 @@
+/* Brush and pen on ivory paper. */
+
+[data-theme="ink-and-wash"] {
+  --radius: 5px;
+}
+
+/* A stroke of blue paint, with uneven edges and more of it at one end */
+[data-theme="ink-and-wash"] .drawer-bar {
+  border-radius: 4px 9px 5px 8px / 7px 4px 9px 5px;
+  background: radial-gradient(
+      ellipse at 18% 20%,
+      rgb(143 195 216 / 0.24),
+      transparent 55%
+    ),
+    radial-gradient(ellipse at 84% 95%, rgb(8 34 66 / 0.4), transparent 52%),
+    linear-gradient(rgb(8 34 66 / 0.3), transparent 14% 84%, rgb(8 34 66 / 0.42)),
+    var(--bar);
+}
+
+[data-theme="ink-and-wash"] .drawer-panel {
+  border-color: var(--frame);
+}

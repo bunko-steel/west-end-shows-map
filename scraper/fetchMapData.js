@@ -12,6 +12,7 @@ import {
   clipPolygon,
   encodePoints,
   isClosed,
+  passesThrough,
   signedAreaSquareMetres,
   simplify,
   toPoints,
@@ -30,7 +31,9 @@ const SIMPLIFY_METRES = 0.5;
 // Verges and flower beds smaller than this are invisible on the map.
 const MIN_AREA_SQUARE_METRES = 60;
 
-const MAIN_ROADS = new Set(["primary", "secondary"]);
+// "trunk" is OpenStreetMap's word for the biggest through roads, such as Euston
+// Road and Park Lane.
+const MAIN_ROADS = new Set(["trunk", "primary", "secondary"]);
 
 function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
@@ -80,7 +83,7 @@ const toBbox = (b) => `${b.minLat},${b.minLng},${b.maxLat},${b.maxLng}`;
 const waysQuery = (bounds) => `
   [out:json][timeout:900][bbox:${toBbox(bounds)}];
   (
-    way["highway"~"^(primary|secondary|tertiary|unclassified|residential|pedestrian|living_street)$"];
+    way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential|pedestrian|living_street)$"];
     way["natural"="water"];
     way["waterway"="riverbank"];
     way["leisure"="park"];
@@ -116,6 +119,9 @@ const gardensQuery = (bounds) => `
 
 const isWater = (tags) =>
   tags.natural === "water" || tags.waterway === "riverbank";
+// Only a tagged bridge. Roads also pass under the river, in tunnels.
+const isBridge = ({ bridge, tunnel }) =>
+  Boolean(bridge) && bridge !== "no" && (!tunnel || tunnel === "no");
 
 /** Joins a relation's outer ways into closed rings. Holes are skipped. */
 function getRelationRings(relation) {
@@ -140,8 +146,11 @@ function buildLayers(ways, relations, bounds) {
     water: [],
     roadsMinor: [],
     roadsMain: [],
-    roundabouts: [],
+    // The bridges over water again, because the site draws water over roads
+    bridgesMinor: [],
+    bridgesMain: [],
   };
+  const waterRings = [];
 
   const add = (layer, points) => {
     const packed = encodePoints(points, bounds);
@@ -152,6 +161,7 @@ function buildLayers(ways, relations, bounds) {
     if (clipped.length < 3) return;
     const area = signedAreaSquareMetres(clipped);
     if (Math.abs(area) < MIN_AREA_SQUARE_METRES) return;
+    if (layer === "water") waterRings.push(clipped);
     // The website fills all parks as one shape. If outlines ran in different
     // directions, a lawn inside a park would become a hole in it.
     if (area < 0) clipped.reverse();
@@ -173,26 +183,27 @@ function buildLayers(ways, relations, bounds) {
     rings.forEach((ring) => addArea(layer, ring));
   }
 
-  // A roundabout is often mapped as several arcs, so join them before filling.
-  const roundaboutArcs = ways
-    .filter((way) => way.tags.junction === "roundabout")
-    .map((way) => toPoints(way.geometry));
-  chainSegments(roundaboutArcs)
-    .filter(isClosed)
-    .forEach((ring) => addArea("roundabouts", ring));
-
+  const bridges = [];
   for (const way of ways) {
     const { tags } = way;
     const points = toPoints(way.geometry);
 
     if (tags.highway) {
-      const layer = MAIN_ROADS.has(tags.highway) ? "roadsMain" : "roadsMinor";
-      clipLine(points, bounds).forEach((piece) =>
-        add(layer, simplify(piece, SIMPLIFY_METRES))
+      const size = MAIN_ROADS.has(tags.highway) ? "Main" : "Minor";
+      const pieces = clipLine(points, bounds).map((piece) =>
+        simplify(piece, SIMPLIFY_METRES)
       );
+      pieces.forEach((piece) => add(`roads${size}`, piece));
+      if (isBridge(tags)) bridges.push([`bridges${size}`, pieces]);
     } else if (!drawnWayIds.has(way.id) && isClosed(points)) {
       addArea(isWater(tags) ? "water" : "parks", points);
     }
+  }
+  // Now that all the water is known
+  for (const [layer, pieces] of bridges) {
+    pieces
+      .filter((piece) => waterRings.some((ring) => passesThrough(piece, ring)))
+      .forEach((piece) => add(layer, piece));
   }
   return layers;
 }

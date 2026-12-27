@@ -21,7 +21,7 @@ function MapOptions({ showTube, onToggleTube, onSurprise, onReset }) {
         aria-checked={showTube}
         onClick={onToggleTube}
       >
-        Tube lines and stations
+        Tube lines
         <span className="switch-track" aria-hidden="true" />
       </button>
     </div>

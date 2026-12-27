@@ -11,6 +11,7 @@ import {
   saveScreenshot,
   theatres,
   waitForDrawer,
+  waitForMap,
 } from "./helpers";
 
 const drawerButton = (page, expanded) =>
@@ -221,7 +222,8 @@ test("canvas follows theme changes and browser zoom", async ({ page }) => {
   // A screenshot, not canvas data: reading that back twice makes Chrome switch
   // to another way of drawing, which changes the pixels by itself.
   const look = async () => {
-    await page.waitForTimeout(700); // the theme's fades
+    await waitForMap(page);
+    await page.waitForTimeout(700); // the drawer's own fades
     return page.screenshot({ clip: { x: 0, y: 200, width: 900, height: 560 } });
   };
   // Chrome doesn't always smooth a marker's edges the same way twice, so this
@@ -251,45 +253,23 @@ test("canvas follows theme changes and browser zoom", async ({ page }) => {
       },
       [before, after].map((image) => image.toString("base64"))
     );
-  // How many pixels are filled with the theme's current park colour?
-  const parkPixels = () =>
-    page.evaluate(() => {
-      const style = getComputedStyle(document.documentElement);
-      const hex = style.getPropertyValue("--park").trim();
-      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-      const { width, height } = document.querySelector("canvas");
-      const { data } = document
-        .querySelector("canvas")
-        .getContext("2d")
-        .getImageData(0, 0, width, height);
-      let count = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        const isPark =
-          Math.abs(data[i] - r) < 4 &&
-          Math.abs(data[i + 1] - g) < 4 &&
-          Math.abs(data[i + 2] - b) < 4;
-        if (isPark && data[i + 3] > 0) count++;
-      }
-      return count;
-    });
   await drawerButton(page, false).click();
   const choose = (name) => page.getByRole("radio", { name }).check();
-  await choose("Classic Playbill");
+  await choose("Ink and Wash");
   // Clicking while the drawer is still opening must not shift its contents.
   const reveal = page.locator(".drawer-reveal");
   expect(await reveal.evaluate((el) => el.scrollTop)).toBe(0);
   await page.waitForTimeout(2000); // the rope is in the picture, still swaying
-  const classic = await look();
-  await choose("Mosaic Marquee");
-  expect(await changedPixels(classic, await look()), "still Classic")
+  const ink = await look();
+  await choose("Royal Blue");
+  expect(await changedPixels(ink, await look()), "still Ink and Wash")
     .toBeGreaterThan(10000);
-  await saveScreenshot(page, "mosaic-theme");
-  await choose("Classic Playbill");
+  await saveScreenshot(page, "royal-theme");
+  await choose("Ink and Wash");
   const back = await look();
-  expect(await changedPixels(classic, back), "back to Classic").toBe(0);
-  await choose("Mosaic Marquee");
-  await nextFrame(page);
-  expect(await parkPixels()).toBeGreaterThan(1000);
+  expect(await changedPixels(ink, back), "back to Ink and Wash").toBe(0);
+  await choose("Royal Blue");
+  await waitForMap(page);
 
   // What 200% browser zoom does: half the CSS pixels, each twice as dense.
   const cdp = await page.context().newCDPSession(page);

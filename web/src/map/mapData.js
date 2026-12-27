@@ -7,58 +7,55 @@ import { useCallback, useEffect, useState } from "react";
 import mapDataUrl from "../../../data/mapData.json?url";
 import tubeDataUrl from "../../../data/tubeData.json?url";
 import { unpackShape } from "./projection";
-import { attachStationsToLines } from "./stationLabels";
+import { placeStations } from "./stationLines";
 
-async function loadJson(url) {
+async function loadFile(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`HTTP ${response.status} for ${url}`);
-  return response.json();
+  return response.arrayBuffer();
 }
 
+/** The files go to the worker as they are, which reads the big one itself. */
 async function loadMapData() {
   const [map, tube] = await Promise.all([
-    loadJson(mapDataUrl),
-    loadJson(tubeDataUrl),
+    loadFile(mapDataUrl),
+    loadFile(tubeDataUrl),
   ]);
-
-  const layers = {};
-  for (const [name, shapes] of Object.entries(map.layers)) {
-    layers[name] = shapes.map(unpackShape);
-  }
-  const tubeLines = tube.lines.map((line) => ({
-    name: line.name,
-    colour: line.colour,
-    segments: line.segments.map(unpackShape),
+  const { lines, stations } = JSON.parse(new TextDecoder().decode(tube));
+  const tubeLines = lines.map(({ name, segments }) => ({
+    name,
+    segments: segments.map(unpackShape),
   }));
-  const stations = attachStationsToLines(tube.stations, tubeLines);
-
-  return { layers, tubeLines, stations };
+  return { files: { map, tube }, stations: placeStations(stations, tubeLines) };
 }
 
 const LOADING = { status: "loading", data: null };
+const FAILED = { status: "failed", data: null };
 
 export function useMapData() {
   const [state, setState] = useState(LOADING);
   const [attempt, setAttempt] = useState(0);
 
+  const fail = useCallback((error) => {
+    console.error("Could not load the map:", error);
+    setState(FAILED);
+  }, []);
+
   useEffect(() => {
     let isCurrent = true;
     loadMapData().then(
       (data) => isCurrent && setState({ status: "ready", data }),
-      (error) => {
-        console.error("Could not load the map:", error);
-        if (isCurrent) setState({ status: "failed", data: null });
-      }
+      (error) => isCurrent && fail(error)
     );
     return () => {
       isCurrent = false;
     };
-  }, [attempt]);
+  }, [attempt, fail]);
 
   const retry = useCallback(() => {
     setState(LOADING);
     setAttempt((n) => n + 1);
   }, []);
 
-  return { ...state, retry };
+  return { ...state, retry, fail };
 }

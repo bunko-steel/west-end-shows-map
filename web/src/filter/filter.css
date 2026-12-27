@@ -3,7 +3,7 @@
   display: flex;
   margin: 0;
   padding: 0;
-  border: 1.5px solid var(--bar);
+  border: 1.5px solid var(--button);
   border-radius: var(--radius);
 }
 
@@ -46,8 +46,8 @@
 }
 
 .filter-choice:has(:checked) {
-  background: var(--bar);
-  color: var(--bar-text);
+  background: var(--button);
+  color: var(--button-text);
 }
 
 /* No dividing line on either side of the solid block. */
@@ -71,7 +71,9 @@
 /* On the map, under the title. */
 .filter-note {
   position: absolute;
-  top: calc(var(--gutter) + 48px);
+  top: calc(
+    var(--gutter) + var(--title-size) + 2 * var(--title-padding) + 14px
+  );
   left: var(--gutter);
   display: flex;
   flex-wrap: wrap;
@@ -122,7 +124,7 @@
    covers this spot and has the filter in it. */
 @media (max-width: 680px) and (min-height: 561px) {
   .filter-note {
-    top: calc(var(--gutter) + 52px);
+    top: calc(var(--gutter) + 56px);
     max-width: calc(100% - 2 * var(--gutter) - 82px - 28px);
   }
 

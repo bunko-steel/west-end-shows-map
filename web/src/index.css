@@ -1,14 +1,13 @@
-/* Theme colours are set on :root by theme/ThemeProvider.jsx. */
+/* Theme colours and --font-display are set on :root by theme/ThemeProvider.jsx,
+   and each theme's look.css adds to the rules in the other stylesheets. */
 :root {
-  --font-display: "Rye", serif;
   --font-body: "Cormorant Garamond", serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
 
   /* --shadow is only a colour, so each theme can tint it. */
   --drop-shadow: 0 10px 24px var(--shadow);
 
-  /* Shaded folds and strands. Mixing with black keeps the colour's own hue. */
-  --bar-shade: color-mix(in oklab, var(--bar), black 45%);
+  /* Shaded strands. Mixing with black keeps the colour's own hue. */
   --rope-shade: color-mix(in oklab, var(--rope), black 38%);
 
   --radius: 8px;
@@ -18,7 +17,9 @@
   --gutter: 30px;
   --drawer-width: min(320px, 38vw);
 
-  color-scheme: light;
+  /* The title's letters, then the space around them where it has a backing */
+  --title-size: clamp(28px, 4.2vw, 46px);
+  --title-padding: 0px;
   font-synthesis: none;
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
@@ -30,9 +31,22 @@
   }
 }
 
+@media (max-height: 560px) {
+  :root {
+    --title-size: 28px;
+  }
+}
+
+/* The title has the width of an upright phone to itself. */
+@media (max-width: 680px) and (min-height: 561px) {
+  :root {
+    --title-size: clamp(24px, 8.6vw, 38px);
+  }
+}
+
 body {
   margin: 0;
-  background: var(--land, #391113); /* the default theme, before it loads */
+  background: var(--land, #10142b); /* the default theme, before it loads */
   /* Dragging must never highlight text. The ticket card opts back in. */
   -webkit-user-select: none;
   user-select: none;

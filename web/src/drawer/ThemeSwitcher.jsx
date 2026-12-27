@@ -1,32 +1,31 @@
 import { themes } from "../theme/themes";
 import { useTheme } from "../theme/useTheme";
 
-/** Bands of the colours you notice first on that map, land being the widest. */
-function sampleBands({ colors: { land, water, roadMain, marker } }) {
-  return (
-    `linear-gradient(135deg, ${land} 42%, ${water} 42% 56%, ` +
-    `${roadMain} 56% 66%, ${marker} 66%)`
-  );
-}
-
 /** Radio buttons: Tab reaches the group and the arrow keys change the theme. */
 function ThemeSwitcher() {
-  const { themeId, setThemeId } = useTheme();
+  const { chosenId, chooseTheme } = useTheme();
 
   return (
     <fieldset className="palette">
-      <legend className="visually-hidden">Colour theme</legend>
-      {Object.entries(themes).map(([id, theme]) => (
+      <legend className="visually-hidden">Map style</legend>
+      {Object.entries(themes).map(([id, { label }]) => (
         <label key={id} className="palette-option">
           <input
             type="radio"
             name="theme"
             value={id}
-            checked={id === themeId}
-            onChange={() => setThemeId(id)}
+            checked={id === chosenId}
+            onChange={() => chooseTheme(id)}
           />
-          <span className="swatch" style={{ background: sampleBands(theme) }} />
-          <span className="palette-name">{theme.label}</span>
+          {/* A real piece of each map: npm run theme-previews remakes them */}
+          <img
+            className="palette-preview"
+            src={`/themes/${id}.webp`}
+            width="96"
+            height="40"
+            alt=""
+          />
+          <span className="palette-name">{label}</span>
         </label>
       ))}
     </fieldset>

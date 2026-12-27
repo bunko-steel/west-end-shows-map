@@ -1,6 +1,7 @@
 # West End shows map
 
-A vintage-playbill map of London's West End. `web/` is a React + Vite site,
+A vintage-playbill map of London's West End, drawn by code in six illustrated
+styles. `web/` is a React + Vite site,
 `scraper/` holds Node scripts that write the JSON in `data/`.
 
 ## Git
@@ -14,13 +15,17 @@ reviews and commits it. Creating and switching branches is fine.
 - `npm run dev -w web`: run the site
 - `npm run lint -w web` and `npm run build -w web`: both must pass
 - `npm run test:layout -w web`: Playwright checks of the layout, drawer, search,
-  filter, tickets, theme contrast and photo credits, a few minutes. The first time, run
+  filter, tickets, every theme, real contrast on screen and photo credits. Several
+  minutes: add a file name, such as `-- themes`, to run one part. The first time, run
   `npx playwright install --no-shell chromium webkit` in `web/`.
 - `npm run check-photos -w web`: only the photo licences and credits, in seconds
 - `npm run fetch-map-data -w scraper`, **then** `npm run fetch-tube-data -w scraper`
 - `npm run scrape -w scraper`: update the shows, and list what changed
 - `npm run fetch-photos -w scraper`: save the photos listed in `photos.json`
 - `npm run social-preview -w web`: remake the sharing image (needs `dev` running)
+- `npm run theme-previews -w web`: remake the switcher's little maps (also needs `dev`)
+- `npm run measure-frames -w web`: pan and zoom times for each theme. The top of
+  `web/tests/measure-frames.js` says how to build first and read the numbers
 
 ## Screenshots
 
@@ -39,10 +44,34 @@ because d3 doesn't apply its own limits to it.
 
 - World units are metres. Scale is pixels per metre.
 - Resizing works from the view the visitor last chose, not the adjusted one.
+- The opening view fits in all but the two Victoria theatres. Phones open closer in
+  (`MIN_OPENING_SCALE`), with the outermost theatres off screen.
 - An open ticket mustn't hide its theatre: `keepInSight()` moves the map just
   enough, and again after a resize, unless the visitor has panned away.
 - Camera changes never go through React state. They draw directly.
 - Marker and label layout depends on scale only, so labels hold still in a pan.
+- Theatres too close together are moved apart, with a line to the true spot. Never
+  move one without it.
+
+## Map drawing and caching
+
+A web worker draws the map in square tiles (`map/drawing/`), and `mapPainter.js`
+keeps them and moves them with the camera.
+
+- **Nothing is drawn from scratch during a gesture.** Every frame only copies
+  finished tiles. New ones are drawn in the worker once movement stops, and fade in.
+- A small overview of the whole map lies underneath, so an undrawn area looks soft
+  for a moment, never blank.
+- Shadows, blur, grain, trees and patterns belong in tiles, never in the frame loop.
+- Place every detail by its position on the map, never in the tile, and take
+  randomness from `hash()` or `scatter()`. `Math.random()` would make it flicker.
+- Anything that reaches past its own spot, like a shadow, must be drawn by the
+  neighbouring tiles too, or a seam shows.
+- Sizes are "design pixels" at the mock-ups' scale. `tile.js` explains how each
+  kind grows with zoom.
+- Limits on resolution and the number of tiles are at the top of `mapPainter.js`.
+  They keep phones from running out of memory: measure before raising them.
+- Only the active theme is downloaded and drawn. Its tiles are dropped on a change.
 
 ## Overpass (OpenStreetMap) rules
 
@@ -51,9 +80,13 @@ because d3 doesn't apply its own limits to it.
 - If a fetch fails, keep the existing file and rerun later. Never invent geometry.
 - Raw replies are kept in `scraper/.cache/`. When changing only the processing,
   add `-- --from-cache` to the command instead of asking the server again.
+- Bridges over water are stored again in `bridgesMain` and `bridgesMinor`, because
+  water is drawn over roads. Only roads tagged as bridges count, never tunnels.
+- "Trunk" roads (OpenStreetMap's word for the biggest, such as Euston Road) count as
+  main roads.
 - Tube lines are bent slightly on purpose, so they run through their station
   markers (`scraper/lib/stationSnap.js`). They aren't survey-accurate there.
-- OpenStreetMap's licence requires the credit on the map's frame. Keep it visible.
+- OpenStreetMap's licence requires the credit at the bottom of the map. Keep it visible.
 - `mapData.json` and `tubeData.json` hold packed coordinates. The packing is in
   `scraper/lib/geometry.js` and the unpacking in `web/src/map/projection.js`.
   Change both together.
@@ -79,12 +112,32 @@ because d3 doesn't apply its own limits to it.
 
 ## Themes
 
-- Every colour in `web/src/theme/themes.js` has one job. Don't reuse a role for
-  something else: add a role.
-- Land and water stay calm. Strong colours are for markers, buttons and tickets.
+Six, each a folder in `web/src/theme/`: `theme.js` (colours, display font, photo
+tint), `look.css` (title, bar, rope, theatre icons, ticket) and `mapStyle.js`
+(draws the map with the shared tools in `map/drawing/`).
+
+**To add one:**
+
+1. Copy a folder, and change its three files.
+2. List it in `themes.js` and `mapStyles.js`. Nothing else should need to change: if
+   it does, extend a shared tool instead of checking for a theme's name.
+3. Run `npm run theme-previews -w web`, then the `themes` and `contrast` tests, which
+   pick it up by themselves.
+
+- The default is Opening Night. Only a visitor's own choice is saved, and a saved
+  theme that no longer exists opens the default.
+- Every colour has one job, listed in `themes.js`. Don't reuse a role for something
+  else: add a role.
+- Theatres stand out first, then the river and parks, then main streets. Minor
+  streets and stations stay quiet.
+- The title always has a clear area that suits the theme, such as a fade, torn paper
+  or a plate. No street or name may run through it.
+- `--title` may only be readable on that plate, so don't use it elsewhere.
 - Text needs 4.5:1 contrast. Markers, controls and focus rings need 3:1.
-  `web/tests/contrast.spec.js` measures them.
-- Tube lines keep their official colours, with an edge in `tubeEdge`.
+  `web/tests/contrast.spec.js` measures the colours and the real pixels on screen.
+- Tube lines are off until asked for. They keep their official colours, with an edge
+  to suit each theme (`drawTube`).
+- `design_reference/` holds the mock-ups, if you have them. Never import from it.
 
 ## Folders
 
@@ -93,6 +146,7 @@ because d3 doesn't apply its own limits to it.
   more than one. CSS sits beside its component.
 - Vercel's root directory is `web/` (set in its dashboard). The site still
   imports from `../data`, so keep that folder where it is.
+- `mapStyle.js` files are only for the worker: don't import them on the page.
 - Import only `bounds` from `mapData.json`. Everything else in it is loaded at
   runtime by `mapData.js`, or it would end up in the main bundle.
 

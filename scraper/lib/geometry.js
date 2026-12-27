@@ -158,6 +158,33 @@ export function signedAreaSquareMetres(ring) {
   return (sum / 2) * METRES_PER_DEGREE ** 2 * lngScale;
 }
 
+function isInside([lat, lng], ring) {
+  let inside = false;
+  ring.forEach(([latA, lngA], i) => {
+    const [latB, lngB] = ring.at(i - 1);
+    if (latA > lat !== latB > lat) {
+      const crossing = lngA + ((lat - latA) / (latB - latA)) * (lngB - lngA);
+      if (lng < crossing) inside = !inside;
+    }
+  });
+  return inside;
+}
+
+const SAMPLES = 24;
+
+/** Whether a line runs over a closed shape anywhere along its length. */
+export function passesThrough(line, ring) {
+  for (let i = 1; i < line.length; i++) {
+    const [a, b] = [line[i - 1], line[i]];
+    for (let step = 0; step <= SAMPLES; step++) {
+      const t = step / SAMPLES;
+      const point = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      if (isInside(point, ring)) return true;
+    }
+  }
+  return false;
+}
+
 function distanceToSegment(p, a, b) {
   const lngScale = Math.cos(toRadians(a[0]));
   const flat = ([lat, lng]) => [

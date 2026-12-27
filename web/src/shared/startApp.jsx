@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { loadStoredTheme } from "../theme/loadTheme";
 import { ThemeProvider } from "../theme/ThemeProvider";
 import "../index.css";
 
@@ -24,10 +25,10 @@ function ownStylesLoaded() {
 
 /** Shows a page, once its styles are ready, in the visitor's chosen theme. */
 export function startApp(page) {
-  ownStylesLoaded().then(() => {
+  Promise.all([loadStoredTheme(), ownStylesLoaded()]).then(([theme]) => {
     createRoot(document.getElementById("root")).render(
       <StrictMode>
-        <ThemeProvider>{page}</ThemeProvider>
+        <ThemeProvider initial={theme}>{page}</ThemeProvider>
       </StrictMode>
     );
   });

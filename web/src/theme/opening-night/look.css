@@ -1,0 +1,126 @@
+/* Marquee bulbs and velvet red, over a dark city. */
+
+[data-theme="opening-night"] {
+  --title-size: clamp(32px, 4.8vw, 56px); /* Limelight is a small, wide face */
+  --radius: 3px;
+
+  /* A row of lit bulbs */
+  --bulbs: radial-gradient(
+    circle,
+    #fff6cf 0 1px,
+    var(--bar-trim) 1.4px 2px,
+    rgb(255 178 74 / 0.32) 2.6px,
+    transparent 4.4px
+  );
+}
+
+@media (max-height: 560px) {
+  [data-theme="opening-night"] {
+    --title-size: 32px;
+  }
+}
+
+@media (max-width: 680px) and (min-height: 561px) {
+  [data-theme="opening-night"] {
+    --title-size: clamp(28px, 10vw, 46px);
+  }
+}
+
+[data-theme="opening-night"] .map-title {
+  letter-spacing: 0.02em;
+  text-shadow: 0 0 20px #e8452c, 0 0 34px rgb(232 69 44 / 0.55);
+}
+
+/* Theatres: a very small glow, and bulbs along the roof */
+[data-theme="opening-night"] :is(.icon-glow, .icon-bulbs) {
+  display: block;
+}
+
+[data-theme="opening-night"] {
+  .icon-glow {
+    fill: url(#icon-glow);
+  }
+
+  .icon-bulbs {
+    fill: #ffe9a8;
+  }
+
+  .glow-near {
+    stop-color: rgb(255 160 74 / 0.42);
+  }
+
+  .glow-middle {
+    stop-color: rgb(255 150 64 / 0.13);
+  }
+
+  .glow-far {
+    stop-color: rgb(255 150 64 / 0);
+  }
+
+  .beam-far {
+    stop-color: rgb(255 226 160 / 0);
+  }
+
+  .beam-middle {
+    stop-color: rgb(255 226 160 / 0.2);
+  }
+
+  .beam-near {
+    stop-color: rgb(255 226 160 / 0.52);
+  }
+
+  .stage-beam {
+    fill: url(#stage-beam);
+  }
+
+  .stage-pool {
+    fill: rgb(255 226 160 / 0.72);
+  }
+
+  /* The spotlight: whichever theatre is being pointed at or is chosen */
+  .theatre:is(:focus-visible, [aria-pressed="true"]) :is(.stage-beam, .stage-pool) {
+    display: block;
+  }
+
+  .theatre[aria-pressed="true"] .theatre-ring {
+    fill: none;
+    stroke: none;
+  }
+
+  .theatre[aria-pressed="true"] text {
+    fill: var(--title);
+  }
+
+  .theatre:focus-visible .theatre-ring {
+    fill: none;
+    stroke: var(--focus);
+    stroke-width: 2.6px;
+  }
+}
+
+@media (hover: hover) {
+  [data-theme="opening-night"] .theatre:hover :is(.stage-beam, .stage-pool) {
+    display: block;
+  }
+
+  [data-theme="opening-night"] .theatre:not([aria-pressed="true"]):hover .stage-pool {
+    fill: rgb(255 226 160 / 0.45);
+  }
+}
+
+/* The bar is a marquee: bulbs along its lower edge */
+[data-theme="opening-night"] .drawer-bar {
+  padding-bottom: 7px;
+  background: var(--bulbs) 50% 100% / 9px 9px repeat-x,
+    linear-gradient(transparent 60%, rgb(60 6 10 / 0.28)), var(--bar);
+}
+
+[data-theme="opening-night"] .drawer-panel {
+  border: 1.5px solid var(--bar-trim);
+  border-bottom: none;
+}
+
+/* The ticket's stub is lit up in the same way. */
+[data-theme="opening-night"] .ticket-strip {
+  background: var(--bulbs) 100% 50% / 9px 9px repeat-y, var(--strip);
+}

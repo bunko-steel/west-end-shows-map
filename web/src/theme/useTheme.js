@@ -2,7 +2,10 @@ import { createContext, useContext } from "react";
 
 export const ThemeContext = createContext(null);
 
-/** Gives { themeId, theme, setThemeId }. */
+/**
+ * Gives { themeId, theme, chosenId, chooseTheme }. chosenId is ahead of themeId
+ * for the moment that a newly chosen theme takes to load.
+ */
 export function useTheme() {
   const context = useContext(ThemeContext);
   if (!context) {

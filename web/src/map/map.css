@@ -15,7 +15,6 @@
   height: 100%;
 }
 
-/* Streets and tube lines appear together, as one picture. */
 .map-base {
   opacity: 0;
   transition: opacity 0.4s;
@@ -23,10 +22,6 @@
 
 .map-base.is-ready {
   opacity: 1;
-}
-
-.map-base canvas {
-  transition: opacity 0.25s; /* the tube lines, turned on or off */
 }
 
 .map-overlay {
@@ -38,14 +33,16 @@
   cursor: grabbing;
 }
 
+/* Only for the themes that suit it. */
 .map-frame {
+  display: none;
   position: absolute;
   inset: var(--frame-inset);
   border: 1.5px solid var(--frame);
   pointer-events: none;
 }
 
-/* Set into the frame line, like the printer's name on an old map. */
+/* Always on a solid patch, so it can be read whatever is underneath. */
 .map-credit {
   position: absolute;
   right: var(--gutter);
@@ -55,7 +52,7 @@
   white-space: nowrap;
   color: var(--label);
   background: linear-gradient(var(--label-outline), var(--label-outline)) center /
-    100% 16px no-repeat;
+    100% 18px no-repeat;
 }
 
 .map-credit a {
@@ -67,16 +64,35 @@
   position: absolute;
   top: var(--gutter);
   left: var(--gutter);
+  isolation: isolate; /* keeps the backing under the letters, over the map */
   margin: 0;
-  font: normal 30px / 38px var(--font-display);
-  letter-spacing: 0.12em;
+  padding: var(--title-padding);
+  font: normal var(--title-size) / 1 var(--font-display);
+  letter-spacing: 0.05em;
   white-space: nowrap;
   color: var(--title);
-  /* Solid close to the letters, then fading out over the streets */
-  text-shadow: 0 0 3px var(--label-outline), 0 0 4px var(--label-outline),
-    0 0 8px var(--label-outline), 0 0 14px var(--label-outline);
   pointer-events: none;
+  opacity: 0; /* until its font is here */
   transition: opacity 0.3s;
+}
+
+.map-title.is-ready {
+  opacity: 1;
+}
+
+/* The map fades away behind the title, so nothing runs through the letters.
+   Some themes put a shape here instead. */
+.map-title::before {
+  --fade: #000 66%, rgb(0 0 0 / 0.9) 72%, rgb(0 0 0 / 0.6) 82%,
+    rgb(0 0 0 / 0.22) 91%, rgb(0 0 0 / 0.06) 96%, transparent;
+
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--gutter)) -110px -58px calc(-1 * var(--gutter));
+  background: var(--land);
+  mask: linear-gradient(to right, var(--fade)), linear-gradient(var(--fade));
+  mask-composite: intersect;
 }
 
 .map-card {
@@ -140,8 +156,8 @@
   padding: 0 18px;
   border: none;
   border-radius: var(--radius);
-  background: var(--bar);
-  color: var(--bar-text);
+  background: var(--button);
+  color: var(--button-text);
   font: inherit;
   white-space: nowrap;
   cursor: pointer;
@@ -151,16 +167,19 @@
 @media (max-width: 680px) and (min-height: 561px) {
   .map-title {
     top: auto;
-    bottom: var(--gutter);
-    left: 0;
-    width: 100%;
-    font-size: clamp(20px, 7.6vw, 30px);
-    text-align: center;
-    text-indent: 0.12em; /* balances the spacing after the last letter */
+    bottom: calc(var(--gutter) + 4px);
+    left: 50%;
+    translate: -50%;
+    text-indent: 0.05em; /* balances the spacing after the last letter */
+  }
+
+  .map-title::before {
+    inset: -44px -50vw calc(-1 * var(--gutter) - 4px);
+    mask: linear-gradient(to top, var(--fade));
   }
 
   /* The card opens where the title is, so the title steps aside. */
-  .has-open-card .map-title {
+  .has-open-card .map-title.is-ready {
     opacity: 0;
   }
 }
@@ -175,14 +194,14 @@
 /* Too short for the middle to be clear, so it sits under the title. */
 @media (max-height: 560px) {
   .map-status {
-    top: calc(var(--gutter) + 46px);
+    top: calc(var(--gutter) + var(--title-size) + 2 * var(--title-padding) + 12px);
     right: calc(var(--drawer-width) + 2 * var(--gutter));
     transform: none;
   }
 }
 
 @media (max-height: 360px) {
-  .has-open-card .map-title {
+  .has-open-card .map-title.is-ready {
     opacity: 0;
   }
 }

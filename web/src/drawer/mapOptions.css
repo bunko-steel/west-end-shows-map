@@ -7,10 +7,10 @@
 .option-button {
   min-height: 44px;
   padding: 0 8px;
-  border: 1.5px solid var(--bar);
+  border: 1.5px solid var(--button);
   border-radius: var(--radius);
-  background: var(--bar);
-  color: var(--bar-text);
+  background: var(--button);
+  color: var(--button-text);
   font: italic 600 18px / 1 var(--font-body);
   white-space: nowrap;
   cursor: pointer;
@@ -18,7 +18,7 @@
 
 .option-button.is-quiet {
   background: none;
-  color: var(--bar);
+  color: var(--button);
 }
 
 .option-switch {
@@ -70,7 +70,7 @@
 }
 
 .option-switch[aria-checked="true"] .switch-track::before {
-  background: var(--bar);
+  background: var(--button);
 }
 
 .option-switch[aria-checked="true"] .switch-track::after {

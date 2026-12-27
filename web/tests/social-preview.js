@@ -8,10 +8,10 @@ const url = process.argv[2] ?? "http://localhost:5173";
 const browser = await chromium.launch({ channel: "chromium" });
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
 await page.goto(url);
-await page.locator(".map-base.is-ready").waitFor();
+await page.locator('[data-theme="opening-night"] .map-base.is-ready').waitFor();
 await page.waitForFunction(() => document.fonts.size > 0);
 await page.evaluate(() => document.fonts.ready);
-await page.locator(".theatre", { hasText: "Lyceum Theatre" }).focus();
+await page.getByRole("button", { name: /^Lyceum Theatre/ }).focus();
 await page.keyboard.press("Enter");
 // Drop the focus ring, so the marker shows as simply selected.
 await page.evaluate(() => document.activeElement.blur());

@@ -1,4 +1,12 @@
-/* Sizes here are real screen pixels: the overlay is never scaled. */
+/* Sizes here are real screen pixels: this layer is only ever moved, not scaled. */
+
+.map-marks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  will-change: transform; /* so a pan slides it along instead of redrawing it */
+}
 
 .theatre,
 .station {
@@ -6,37 +14,36 @@
   font-weight: 600;
 }
 
-.theatre text,
-.station text {
+.map-marks text {
   text-anchor: middle;
   dominant-baseline: central;
-  fill: var(--label);
-  /* The outline keeps names readable where roads and tube lines cross them. */
+  /* The outline keeps names readable where streets and tube lines cross them. */
   paint-order: stroke;
   stroke: var(--label-outline);
   stroke-width: 4.5px;
   stroke-linejoin: round;
-  transition: opacity 0.15s;
-}
-
-.theatre {
-  cursor: pointer;
-  outline: none; /* replaced by .theatre-ring, which works in every browser */
 }
 
 .theatre text {
-  font-size: 17px;
+  font-size: 18px;
   font-style: italic;
+  fill: var(--label);
 }
 
 .station text {
   font-size: 13px;
+  fill: var(--station);
+}
+
+.is-unlabelled text {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .station-dot {
   fill: var(--label-outline);
-  stroke: var(--label);
-  stroke-width: 1.25px;
+  stroke: var(--station);
+  stroke-width: 1.4px;
 }
 
 .station-ring {
@@ -53,17 +60,33 @@
 
 .station[data-highlighted] .station-dot {
   fill: var(--label);
-  transform: scale(1.75);
+  stroke: var(--label);
+  transform: scale(1.9);
 }
 
 .station[data-highlighted] text {
   font-size: 19px;
+  fill: var(--label);
   stroke-width: 5px;
 }
 
-.is-unlabelled text {
-  opacity: 0;
-  pointer-events: none;
+/* A theatre with close neighbours moves aside, and this says where from. */
+.true-spot-lines {
+  fill: none;
+  stroke: var(--label);
+  stroke-width: 1.1px;
+}
+
+.true-spots {
+  fill: none;
+  stroke: var(--label);
+  stroke-width: 3.4px;
+  stroke-linecap: round;
+}
+
+.theatre {
+  cursor: pointer;
+  outline: none; /* replaced by .theatre-ring, which works in every browser */
 }
 
 .theatre-tap {
@@ -80,28 +103,90 @@
 }
 
 .theatre-marker {
-  fill: var(--marker);
-  stroke: var(--marker-edge);
-  stroke-width: 1.75px;
-  transition: opacity 0.2s;
+  transition: transform 0.16s ease-out, opacity 0.2s;
 }
 
+/* The icon's pieces: see TheatreIcon.jsx. */
+.icon-wall,
+.icon-roof,
+.icon-step {
+  stroke: var(--marker-edge);
+  stroke-width: 1.1px;
+  stroke-linejoin: round;
+}
+
+.icon-wall,
+.icon-step {
+  fill: var(--marker-wall);
+}
+
+.icon-roof {
+  fill: var(--marker);
+}
+
+.icon-doors {
+  fill: var(--marker-edge);
+}
+
+.icon-glow,
+.icon-shadow,
+.icon-bulbs,
+.stage-beam,
+.stage-pool {
+  display: none; /* only some themes have these */
+}
+
+/* Hover lifts it, choosing it adds a ring, and the keyboard has its own ring. */
 .theatre-ring {
   fill: none;
-  stroke-width: 3px;
 }
 
-.theatre:hover .theatre-marker,
 .theatre[aria-pressed="true"] .theatre-marker {
-  transform: scale(1.35);
+  transform: scale(1.22);
 }
 
 .theatre[aria-pressed="true"] .theatre-ring {
   fill: var(--label-outline);
   stroke: var(--marker);
+  stroke-width: 2.6px;
 }
 
 .theatre:focus-visible .theatre-ring {
+  r: 15.2px; /* close in, so that it stays clear of the name */
   fill: var(--focus-halo);
   stroke: var(--focus);
+  stroke-width: 3px;
+}
+
+.theatre[aria-pressed="true"]:focus-visible .theatre-ring {
+  r: 17px;
+}
+
+/* Only with a mouse: a finger would leave it stuck on the last one touched. */
+@media (hover: hover) {
+  .theatre:hover .theatre-marker {
+    transform: scale(1.28);
+  }
+}
+
+/* The name of the theatre being pointed at, when the map has no room for it. */
+.theatre-tag {
+  display: none;
+  pointer-events: none;
+}
+
+.theatre-tag[data-shown] {
+  display: block;
+}
+
+.theatre-tag rect {
+  fill: var(--label-outline);
+  stroke: var(--label);
+  stroke-width: 1.2px;
+}
+
+.theatre-tag text {
+  font: italic 600 18px var(--font-body);
+  fill: var(--label);
+  stroke: none;
 }

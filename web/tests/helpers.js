@@ -23,6 +23,22 @@ export const project = ({ lat, lng }) => ({
   y: (bounds.maxLat - lat) * METRES_PER_DEGREE,
 });
 
+/** Chooses a theme before the page opens, as if it had been saved earlier. */
+export const setTheme = (page, id) =>
+  page.addInitScript((theme) => {
+    localStorage.setItem("west-end-theme", theme);
+  }, id);
+
+/** Waits until the map is as sharp as it gets, with nothing left to draw. */
+export async function waitForMap(page) {
+  await nextFrame(page); // a move only reaches the map on the next frame
+  await page.waitForFunction(() => window.__mapPainter.getState().isResting);
+}
+
+/** Moves the map straight to a world point, at a scale in pixels per metre. */
+export const showPlace = (page, { x, y }, k) =>
+  page.evaluate(([point, k]) => window.__mapCamera.show(point, k), [{ x, y }, k]);
+
 export async function openMap(page) {
   await page.goto("/");
   await expect(page.locator(".map-base.is-ready")).toBeAttached();
@@ -43,7 +59,7 @@ export async function getCentre(page) {
   };
 }
 
-/** Waits for the next painted frame, when the canvases are up to date. */
+/** Waits for the next painted frame, when the canvas is up to date. */
 export const nextFrame = (page) =>
   page.evaluate(
     () =>
@@ -65,16 +81,18 @@ export async function watchResizes(page) {
       const { count, faults } = window.__resizes;
       window.__resizes.count = count + 1;
       const { clientWidth: width, clientHeight: height } = map;
-      for (const canvas of document.querySelectorAll(".map-base canvas")) {
-        const fits =
-          canvas.width === Math.round(width * devicePixelRatio) &&
-          canvas.height === Math.round(height * devicePixelRatio);
-        const { data } = canvas
-          .getContext("2d")
-          .getImageData(0, 0, canvas.width, canvas.height);
-        if (!fits) faults.push(`${width}x${height}: canvas has the wrong size`);
-        if (!data.some((v) => v > 0)) faults.push(`${width}x${height}: blank`);
-      }
+      const canvas = document.querySelector(".map-base canvas");
+      const { ratio } = window.__mapPainter.getState();
+      const fits =
+        canvas.width === Math.round(width * ratio) &&
+        canvas.height === Math.round(height * ratio);
+      const { data } = canvas
+        .getContext("2d")
+        .getImageData(0, 0, canvas.width, canvas.height);
+      if (!fits) faults.push(`${width}x${height}: canvas has the wrong size`);
+      // An empty map is one flat colour. A drawn one has streets and grain.
+      const isFlat = data.every((v, i) => v === data[i % 4]);
+      if (isFlat) faults.push(`${width}x${height}: blank`);
     }).observe(map);
   });
   return () => page.evaluate(() => window.__resizes);
@@ -100,24 +118,35 @@ export async function expectCovered(page, where) {
     world.height + slack
   );
 
-  // Something must be drawn within 40px of every edge of the canvas.
-  const inked = await page.evaluate(() => {
+  // The map must be drawn along every edge. Undrawn, it is black or the plain
+  // land colour. Another flat colour is only the soft overview, much enlarged.
+  const isDrawn = await page.evaluate(() => {
     const canvas = document.querySelector(".map-base canvas");
     const { width: w, height: h } = canvas;
-    const band = Math.round(40 * devicePixelRatio);
-    const hasInk = (...area) =>
-      canvas
-        .getContext("2d")
-        .getImageData(...area)
-        .data.some((value) => value > 0);
+    const ctx = canvas.getContext("2d");
+    const band = 24;
+    const { background } = window.__mapPainter.getState();
+    const land = [1, 3, 5].map((i) => parseInt(background.slice(i, i + 2), 16));
+    const isUndrawn = (piece) =>
+      [land, [0, 0, 0]].some((colour) =>
+        piece.every((v, i) => i % 4 === 3 || v === colour[i % 4])
+      );
+    const check = (...area) => {
+      const { data } = ctx.getImageData(...area);
+      // In pieces, so a gap can't hide behind the rest of the edge.
+      const length = Math.ceil(data.length / 4 / 12) * 4;
+      return Array.from({ length: 12 }, (_, i) =>
+        data.slice(i * length, (i + 1) * length)
+      ).every((piece) => !isUndrawn(piece));
+    };
     return {
-      top: hasInk(0, 0, w, band),
-      bottom: hasInk(0, h - band, w, band),
-      left: hasInk(0, 0, band, h),
-      right: hasInk(w - band, 0, band, h),
+      top: check(0, 0, w, band),
+      bottom: check(0, h - band, w, band),
+      left: check(0, 0, band, h),
+      right: check(w - band, 0, band, h),
     };
   });
-  expect(inked, `${where}: map drawn at every edge`).toEqual({
+  expect(isDrawn, `${where}: map drawn at every edge`).toEqual({
     top: true,
     bottom: true,
     left: true,

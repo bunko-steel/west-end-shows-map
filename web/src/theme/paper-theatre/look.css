@@ -1,0 +1,89 @@
+/* Strips of torn paper, each lying a little above the one below. */
+
+[data-theme="paper-theatre"] {
+  --radius: 2px;
+  --title-size: clamp(26px, 3.8vw, 42px);
+  --title-padding: 16px;
+
+  /* The pale fibres along a tear, then the strip's own shadow */
+  --torn: drop-shadow(0 1.2px 0 var(--bar-trim))
+    drop-shadow(2px 4px 4px rgb(58 26 18 / 0.47));
+}
+
+@media (max-height: 560px) {
+  [data-theme="paper-theatre"] {
+    --title-size: 24px;
+    --title-padding: 11px;
+  }
+}
+
+@media (max-width: 680px) and (min-height: 561px) {
+  [data-theme="paper-theatre"] {
+    --title-size: clamp(22px, 7.6vw, 34px);
+  }
+}
+
+[data-theme="paper-theatre"] .map-title {
+  filter: var(--torn);
+}
+
+[data-theme="paper-theatre"] .map-title::before {
+  inset: 0 -6px 0 0;
+  background: linear-gradient(rgb(255 236 200 / 0.09), transparent 40%), var(--bar);
+  mask: none;
+  clip-path: polygon(
+    0 4%, 9% 1%, 20% 3%, 33% 0, 47% 5%, 61% 2%, 78% 0, 90% 4%, 100% 2%,
+    99.2% 22%, 99.8% 48%, 99% 71%, 100% 96%,
+    87% 98%, 70% 100%, 55% 96%, 38% 98%, 26% 95%, 12% 100%, 0.8% 96%,
+    1.1% 74%, 0.2% 49%, 0.9% 24%
+  );
+}
+
+/* The bar's paper is behind it, so that a focus ring isn't torn as well. */
+[data-theme="paper-theatre"] .drawer {
+  box-shadow: none;
+}
+
+[data-theme="paper-theatre"] .drawer-bar {
+  isolation: isolate;
+  background: none;
+}
+
+[data-theme="paper-theatre"] .drawer-hem {
+  filter: var(--torn);
+}
+
+[data-theme="paper-theatre"] .drawer-bar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(rgb(255 236 200 / 0.09), transparent 40%), var(--bar);
+  clip-path: polygon(
+    0 0, 100% 0, 99.4% 30%, 100% 61%, 99.3% 93%,
+    88% 96%, 74% 94%, 60% 100%, 43% 96%, 25% 99%, 11% 94%, 0.6% 100%,
+    0 66%, 0.7% 33%
+  );
+}
+
+[data-theme="paper-theatre"] .drawer-panel {
+  border: none;
+  filter: drop-shadow(0 0 5px var(--shadow));
+}
+
+[data-theme="paper-theatre"] .drawer-reveal {
+  overflow: clip;
+  overflow-clip-margin: 0;
+}
+
+/* Theatres are cut from red paper too. */
+[data-theme="paper-theatre"] .icon-shadow {
+  display: block;
+  fill: rgb(58 26 18 / 0.42);
+  transform: translate(1.6px, 2.8px);
+}
+
+[data-theme="paper-theatre"] .ticket-strip {
+  background: linear-gradient(to left, rgb(10 36 44 / 0.45), transparent 9px),
+    var(--strip);
+}

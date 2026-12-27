@@ -1,0 +1,72 @@
+/* Velvet and gold braid. */
+
+[data-theme="burgundy"] {
+  --radius: 3px;
+  --title-size: clamp(26px, 3.8vw, 42px);
+  --title-padding: 16px;
+
+  /* The folds of a curtain */
+  --velvet: repeating-linear-gradient(
+    90deg,
+    rgb(20 2 6 / 0.34) 0,
+    transparent 15px,
+    rgb(255 150 130 / 0.07) 22px,
+    transparent 29px,
+    rgb(20 2 6 / 0.34) 44px
+  );
+}
+
+@media (max-height: 560px) {
+  [data-theme="burgundy"] {
+    --title-size: 24px;
+    --title-padding: 11px;
+  }
+}
+
+@media (max-width: 680px) and (min-height: 561px) {
+  [data-theme="burgundy"] {
+    --title-size: clamp(21px, 7.4vw, 34px);
+  }
+}
+
+[data-theme="burgundy"] .map-frame {
+  display: block;
+  border: 4px double var(--frame);
+}
+
+/* A velvet panel edged with braid */
+[data-theme="burgundy"] .map-title::before {
+  inset: 0 -4px 0 0;
+  border: 1.5px solid var(--frame);
+  outline: 1px solid var(--frame);
+  outline-offset: -6px;
+  background: var(--velvet), #54141f;
+  box-shadow: 0 6px 14px var(--shadow);
+  mask: none;
+}
+
+[data-theme="burgundy"] .drawer-bar {
+  background: linear-gradient(rgb(255 250 226 / 0.6), transparent 45%),
+    linear-gradient(transparent 60%, rgb(176 127 46 / 0.26)), var(--bar);
+  box-shadow: inset 0 0 0 1.5px var(--bar-trim), inset 0 0 0 4px var(--bar),
+    inset 0 0 0 5px var(--bar-trim);
+}
+
+[data-theme="burgundy"] .drawer-panel {
+  background-image: var(--velvet);
+}
+
+[data-theme="burgundy"] .icon-shadow {
+  display: block;
+  fill: rgb(26 4 8 / 0.75);
+  transform: translate(1.2px, 2.2px);
+}
+
+[data-theme="burgundy"] .ticket-strip {
+  background: var(--velvet), var(--strip);
+  box-shadow: inset 0 0 0 1.5px var(--frame);
+}
+
+[data-theme="burgundy"] .ticket-info {
+  box-shadow: inset 0 0 0 5px var(--paper), inset 0 0 0 6px var(--frame);
+}

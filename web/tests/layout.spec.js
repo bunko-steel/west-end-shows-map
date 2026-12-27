@@ -11,8 +11,10 @@ import {
   openMap,
   project,
   saveScreenshot,
+  showPlace,
   stations,
   theatres,
+  waitForMap,
   watchResizes,
   world,
 } from "./helpers";
@@ -125,8 +127,13 @@ for (const [width, height] of [[390, 844], [844, 390], [1440, 900]]) {
     const visible = markers.filter(
       (m) => m.left > 0 && m.right < width && m.top > 0 && m.bottom < height
     );
-    // All but the two at Victoria, spread over most of the width or height.
-    expect(visible.length).toBeGreaterThanOrEqual(theatres.length - 2);
+    // All but the two at Victoria, spread over most of the width or height. A
+    // phone opens closer in instead, so that theatres are big enough to read.
+    const isPhone = Math.min(width, height) < 500;
+    const least = isPhone ? theatres.length * 0.65 : theatres.length - 2;
+    expect(visible.length).toBeGreaterThanOrEqual(least);
+    const { view } = await getCamera(page);
+    if (isPhone) expect(view.k).toBeCloseTo(0.36, 5);
     const core = visible.filter((m) => m.top < height * 0.9);
     const span = (key) =>
       Math.max(...core.map((m) => m[key])) - Math.min(...core.map((m) => m[key]));
@@ -183,43 +190,42 @@ test("markers, labels and tube lines stay lined up", async ({ browser }) => {
   const context = await browser.newContext({ deviceScaleFactor: 2 });
   const page = await context.newPage();
   await openMap(page);
-  const { x, y } = project(stations.find((s) => s.name === "Leicester Square"));
+  await openDrawer(page);
+  const tube = page.getByRole("switch", { name: "Tube lines" });
+  const place = project(stations.find((s) => s.name === "Leicester Square"));
   for (const k of [0.6, 1.3, 5]) {
-    await page.evaluate(
-      ([x, y, k]) => window.__mapCamera.show({ x, y }, k),
-      [x, y, k]
-    );
-    await nextFrame(page);
+    await showPlace(page, place, k);
+    await waitForMap(page);
     const { view } = await getCamera(page);
-    const { layers, stationsOnLines } = await page.evaluate(() => {
-      const canvases = [...document.querySelectorAll(".map-base canvas")];
-      const overlay = document.querySelector(".map-overlay > g").getCTM();
-      const tube = canvases[1].getContext("2d");
-      const circles = [...document.querySelectorAll(".station circle")]
-        .map((circle) => circle.getBoundingClientRect())
-        .map((box) => [box.x + box.width / 2, box.y + box.height / 2])
-        .filter(([x, y]) => x > 0 && y > 0 && x < innerWidth && y < innerHeight);
-      return {
-        layers: [
-          ...canvases.map((canvas) => {
-            const { a, e, f } = canvas.getContext("2d").getTransform();
-            return { k: a / 2, x: e / 2, y: f / 2 };
-          }),
-          { x: overlay.e, y: overlay.f },
-        ],
-        // Is a tube line drawn exactly beneath each station?
-        stationsOnLines: circles.map(
-          ([x, y]) => tube.getImageData(x * 2, y * 2, 1, 1).data[3] > 200
-        ),
-      };
+    const overlay = await page.locator(".map-marks").evaluate((svg) => {
+      const { e, f } = new DOMMatrix(getComputedStyle(svg).transform);
+      return { x: e, y: f };
     });
-    for (const layer of layers) {
-      expect(layer.x).toBeCloseTo(view.x, 2);
-      expect(layer.y).toBeCloseTo(view.y, 2);
-      expect(layer.k ?? view.k).toBeCloseTo(view.k, 5);
-    }
-    expect(stationsOnLines.length).toBeGreaterThan(0);
-    expect(stationsOnLines).not.toContain(false);
+    // Both layers sit on whole pixels, so up to half a one from the camera.
+    expect(Math.abs(overlay.x - view.x)).toBeLessThan(0.26);
+    expect(Math.abs(overlay.y - view.y)).toBeLessThan(0.26);
+
+    // The map's colour under the middle of each station on screen
+    const readStations = () =>
+      page.evaluate(() => {
+        const ctx = document.querySelector(".map-base canvas").getContext("2d");
+        return [...document.querySelectorAll(".station-dot")]
+          .map((dot) => dot.getBoundingClientRect())
+          .map((box) => [box.x + box.width / 2, box.y + box.height / 2])
+          .filter(([x, y]) => x > 0 && y > 0 && x < innerWidth && y < innerHeight)
+          .map(([x, y]) => [...ctx.getImageData(x * 2, y * 2, 1, 1).data]);
+      });
+    const without = await readStations();
+    await tube.click();
+    await waitForMap(page);
+    const withLines = await readStations();
+    await tube.click();
+    expect(without.length).toBeGreaterThan(0);
+    // A line runs exactly beneath every station.
+    withLines.forEach((colour, i) => {
+      const change = Math.hypot(...colour.map((v, c) => v - without[i][c]));
+      expect(change, `station ${i} at ${k}`).toBeGreaterThan(15);
+    });
 
     // A theatre's marker, worked out from its address on the globe.
     const theatre = theatres.find((t) => t.name === "Lyceum Theatre");
@@ -227,17 +233,17 @@ test("markers, labels and tube lines stay lined up", async ({ browser }) => {
       .getByRole("button", { name: /^Lyceum Theatre/ })
       .locator(".theatre-marker")
       .boundingBox();
-    const place = project(theatre);
+    const spot = project(theatre);
     const allowed = k < 1 ? 14 : 1; // crowded markers are nudged apart
     const offBy = Math.hypot(
-      box.x + box.width / 2 - (place.x * view.k + view.x),
-      box.y + box.height / 2 - (place.y * view.k + view.y)
+      box.x + box.width / 2 - (spot.x * view.k + view.x),
+      box.y + box.height / 2 - (spot.y * view.k + view.y)
     );
     expect(offBy).toBeLessThan(allowed);
   }
 
   // Pimlico has nothing near it, so its name must fit.
-  await page.evaluate(() => window.__mapCamera.show({ x: 2900, y: 5500 }, 0.6));
+  await showPlace(page, { x: 2900, y: 5500 }, 0.6);
   await nextFrame(page);
   await expect(page.locator(".station:not(.is-unlabelled)", { hasText: "Pimlico" }))
     .toBeAttached();

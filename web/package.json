@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test:layout": "playwright test",
     "check-photos": "playwright test photos",
-    "social-preview": "node tests/social-preview.js"
+    "social-preview": "node tests/social-preview.js",
+    "theme-previews": "node tests/theme-previews.js",
+    "measure-frames": "node tests/measure-frames.js"
   },
   "dependencies": {
     "d3-selection": "^3.0.0",

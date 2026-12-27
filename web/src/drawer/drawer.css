@@ -1,5 +1,5 @@
 .drawer {
-  --bar-height: 40px;
+  --bar-height: 44px;
   --cord-hang: 104px; /* how far the rope hangs below the bar */
 
   /* The tallest the panel can be, with the bar and rope still on screen. Below
@@ -86,14 +86,8 @@
   flex-shrink: 0;
 }
 
-/* The weighted hem of a stage curtain. Two sets of soft folds with different
-   widths overlap, so the pattern doesn't look machine-made. They only darken
-   the colour, which keeps the label easy to read. */
+/* A flat sheet of colour. Each theme's look.css decorates it. */
 .drawer-bar {
-  --fold: var(--bar-shade);
-  --fold-soft: color-mix(in srgb, var(--fold) 55%, transparent);
-  --fold-faint: color-mix(in srgb, var(--fold) 18%, transparent);
-
   position: relative;
   display: flex;
   align-items: center;
@@ -101,43 +95,13 @@
   gap: 10px;
   width: 100%;
   height: var(--bar-height);
-  padding: 0 60px 3px; /* leaves room for the ring, and for the trim below */
+  padding: 0 60px; /* leaves room for the ring */
   border: none;
   border-radius: 0 0 var(--radius) var(--radius);
-  background:
-    /* one line of trim along the bottom */
-    linear-gradient(
-        color-mix(in oklab, var(--bar-trim), white 35%),
-        var(--bar-trim) 45%,
-        color-mix(in oklab, var(--bar-trim), black 35%)
-      )
-      bottom / 100% 3px no-repeat,
-    linear-gradient(
-      transparent 45%,
-      var(--fold-faint) 62%,
-      var(--fold-soft) 82%,
-      var(--fold)
-    ),
-    repeating-linear-gradient(
-      90deg,
-      transparent 0 9px,
-      var(--fold-faint) 14px,
-      var(--fold-soft) 19px,
-      var(--fold-faint) 22px,
-      transparent 25px 34px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      var(--fold-soft) 0,
-      var(--fold-faint) 5px,
-      transparent 13px 38px,
-      var(--fold-faint) 48px,
-      var(--fold-soft) 53px
-    ),
-    var(--bar);
+  background: var(--bar);
   color: var(--bar-text);
-  font: italic 600 21px / 1 var(--font-body);
-  letter-spacing: 0.06em;
+  font: italic 600 22px / 1 var(--font-body);
+  letter-spacing: 0.05em;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -163,29 +127,30 @@
 
 .palette {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
   margin: 0 -8px;
-  padding: 6px 0 0;
+  padding: 10px 0 0;
   border: none;
   border-top: 1px dashed color-mix(in srgb, var(--panel-text) 50%, transparent);
 }
 
-/* Two columns wherever the names fit, to leave the shows more room. */
-@container drawer (min-width: 280px) {
+/* Three columns wherever the names fit, to leave the shows more room. */
+@container drawer (min-width: 270px) {
   .palette {
-    grid-template-columns: auto auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 .palette-option {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 6px 0 8px;
-  border-radius: 4px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 4px 0 5px;
+  border-radius: calc(var(--radius) + 1px);
   color: var(--panel-text);
-  font: italic 600 16px / 1.1 var(--font-body);
+  font: italic 600 13.5px / 1.1 var(--font-body);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -204,8 +169,8 @@
 }
 
 .palette-option:has(:checked) {
-  background: var(--bar);
-  color: var(--bar-text);
+  background: var(--button);
+  color: var(--button-text);
 }
 
 .palette-option:has(:focus-visible) {
@@ -214,21 +179,21 @@
   box-shadow: inset 0 0 0 5px var(--panel);
 }
 
-.swatch {
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  border: 1.5px solid var(--panel-text);
-  border-radius: 50%;
-}
-
-.palette-option:has(:checked) .swatch {
-  border-color: var(--bar-text);
+.palette-preview {
+  box-sizing: border-box;
+  width: calc(100% - 8px);
+  height: 40px;
+  object-fit: cover;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
 }
 
 @media (max-width: 680px) and (min-height: 561px) {
   .drawer {
-    --room-below: 72px; /* the title is at the bottom here */
+    /* The title is at the bottom here. */
+    --room-below: calc(
+      var(--gutter) + var(--title-size) + 2 * var(--title-padding) + 12px
+    );
 
     width: auto;
     left: var(--gutter);

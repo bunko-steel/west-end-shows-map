@@ -11,9 +11,10 @@
   user-select: text;
 }
 
+/* Not --title, which some themes only use on a coloured plate */
 .credits h1,
 .credits h2 {
-  color: var(--title);
+  color: var(--label);
   font: normal 34px / 1.15 var(--font-display);
 }
 
