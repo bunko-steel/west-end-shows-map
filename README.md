@@ -135,6 +135,11 @@ The job runs every Monday at 04:37 UTC. To run it at another time, go to **Actio
 
 </details>
 
+## What I learnt
+- Using APIs in practice
+- Somewhat of how to make colour schemes/stylistic choices
+- Goddamn rope of doom
+
 ## Credits
 
 - Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
