@@ -80,19 +80,21 @@
   opacity: 1;
 }
 
-/* The map fades away behind the title, so nothing runs through the letters.
-   Some themes put a shape here instead. */
+/* A glow of land colour in the shape of the title, so nothing runs through the
+   letters. It is the same words again, behind, drawn fat enough to join up and
+   then blurred. The blur fades out before it reaches the edge of the screen.
+   Some themes put a sign here instead. */
 .map-title::before {
-  --fade: #000 66%, rgb(0 0 0 / 0.9) 72%, rgb(0 0 0 / 0.6) 82%,
-    rgb(0 0 0 / 0.22) 91%, rgb(0 0 0 / 0.06) 96%, transparent;
-
-  content: "";
+  content: attr(data-text);
+  content: attr(data-text) / ""; /* not to be read out twice */
   position: absolute;
   z-index: -1;
-  inset: calc(-1 * var(--gutter)) -110px -58px calc(-1 * var(--gutter));
-  background: var(--land);
-  mask: linear-gradient(to right, var(--fade)), linear-gradient(var(--fade));
-  mask-composite: intersect;
+  inset: 0;
+  color: var(--land);
+  text-shadow: none;
+  -webkit-text-stroke: 0.76em var(--land);
+  stroke-linejoin: round;
+  filter: blur(0.2em);
 }
 
 .map-card {
@@ -171,11 +173,6 @@
     left: 50%;
     translate: -50%;
     text-indent: 0.05em; /* balances the spacing after the last letter */
-  }
-
-  .map-title::before {
-    inset: -44px -50vw calc(-1 * var(--gutter) - 4px);
-    mask: linear-gradient(to top, var(--fade));
   }
 
   /* The card opens where the title is, so the title steps aside. */

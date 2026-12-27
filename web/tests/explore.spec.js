@@ -48,6 +48,29 @@ async function watchRing(page) {
         painted.port2.postMessage(null)
       );
     };
+    const cords = ["loopBack", "cord"].map((part) =>
+      find(`[data-part="${part}"] .cord`)
+    );
+    const ringShape = find(".tassel-ring");
+    const between = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+    // All in the drawing's own units, so the bar's movement doesn't matter.
+    const measureJoins = () => {
+      const [loop, cord] = cords;
+      const { e: x, f: y } = find('[data-part="knot"]').transform.baseVal
+        .consolidate().matrix;
+      const length = loop.getTotalLength();
+      const ends = [0, length].map((at) => loop.getPointAtLength(at));
+      const centre = { x: ringShape.cx.baseVal.value, y: ringShape.cy.baseVal.value };
+      return {
+        // The cord starts in the knot, and both ends of the loop go into it.
+        knotGap: Math.max(
+          between(cord.getPointAtLength(0), { x, y }),
+          ...ends.map((end) => between(end, { x, y }) - 2.4)
+        ),
+        loopTop: between(loop.getPointAtLength(length / 2), centre),
+        ringRadius: ringShape.r.baseVal.value,
+      };
+    };
     const measure = () => {
       const [ring, bar, reveal] = parts.map((p) => p.getBoundingClientRect());
       window.__frames.push({
@@ -56,7 +79,7 @@ async function watchRing(page) {
         barTop: bar.top,
         gap: Math.abs(bar.top - reveal.bottom),
         blank: reveal.height - panel.offsetHeight, // more than the panel fills
-        cordStart: find(".cord").getAttribute("d").split(" L ")[0],
+        ...measureJoins(),
       });
       nextFrame();
     };
@@ -84,7 +107,11 @@ function expectAttached(frames, what, { minTravel = 100, minFrames = 15 } = {}) 
     expect(x, `${what}: ring near the right-hand end`).toBeGreaterThan(14);
     expect(x, `${what}: ring near the right-hand end`).toBeLessThan(40);
   }
-  expect(new Set(frames.map((f) => f.cordStart)).size, `${what}: cord`).toBe(1);
+  expect(Math.max(...frames.map((f) => f.knotGap)), `${what}: knot and cord`)
+    .toBeLessThan(0.5);
+  for (const { loopTop, ringRadius } of frames) {
+    expect(loopTop, `${what}: loop through the ring`).toBeLessThan(ringRadius - 3);
+  }
   expect(Math.max(...frames.map((f) => f.gap)), `${what}: gap`).toBeLessThan(1);
   expect(Math.max(...frames.map((f) => f.blank)), `${what}: blank strip`)
     .toBeLessThan(1);
@@ -542,6 +569,43 @@ test("Surprise me never repeats, and Reset view goes home", async ({ page }) => 
   expect(now.y).toBeCloseTo(home.y, 1);
   expect(now.k).toBeCloseTo(home.k, 4);
   await expect(page.getByRole("radio", { name: "Royal Blue" })).toBeChecked();
+});
+
+test("Opening Night's bulbs light once as the drawer opens", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openMap(page);
+  await page.evaluate(() => {
+    window.__runs = [];
+    document.addEventListener("animationstart", (event) => {
+      if (event.animationName !== "bar-opening") return;
+      const [animation] = event.target.getAnimations();
+      window.__runs.push(animation.effect.getComputedTiming().endTime);
+    });
+  });
+  const runs = () => page.evaluate(() => window.__runs);
+  const lit = () =>
+    page.locator(".drawer-bar").evaluate((el) =>
+      getComputedStyle(el).getPropertyValue("--opening")
+    );
+  expect(await lit()).toBe("100%");
+  await openDrawer(page);
+  await expect.poll(runs).toHaveLength(1);
+  expect((await runs())[0]).toBeLessThan(600);
+  await expect.poll(lit).toBe("100%");
+
+  // Choosing the theme with the drawer already open doesn't set them off.
+  for (const id of ["royal", "opening-night"]) {
+    await page.getByRole("radio", { name: themes[id].label }).check();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", id);
+  }
+  await bar(page, true).click();
+  await waitForDrawer(page);
+  expect(await runs()).toHaveLength(1);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openDrawer(page);
+  expect(await lit()).toBe("100%");
+  expect(await runs()).toHaveLength(1);
 });
 
 test("reduced motion moves the drawer and map at once", async ({ page }) => {

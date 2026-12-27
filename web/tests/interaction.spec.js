@@ -256,19 +256,19 @@ test("canvas follows theme changes and browser zoom", async ({ page }) => {
     );
   await drawerButton(page, false).click();
   const choose = (name) => page.getByRole("radio", { name }).check();
-  await choose("Ink and Wash");
+  await choose("Matinée");
   // Clicking while the drawer is still opening must not shift its contents.
   const reveal = page.locator(".drawer-reveal");
   expect(await reveal.evaluate((el) => el.scrollTop)).toBe(0);
   await page.waitForTimeout(2000); // the rope is in the picture, still swaying
-  const ink = await look();
+  const matinee = await look();
   await choose("Royal Blue");
-  expect(await changedPixels(ink, await look()), "still Ink and Wash")
+  expect(await changedPixels(matinee, await look()), "still Matinée")
     .toBeGreaterThan(10000);
   await saveScreenshot(page, "royal-theme");
-  await choose("Ink and Wash");
+  await choose("Matinée");
   const back = await look();
-  expect(await changedPixels(ink, back), "back to Ink and Wash").toBe(0);
+  expect(await changedPixels(matinee, back), "back to Matinée").toBe(0);
   await choose("Royal Blue");
   await waitForMap(page);
 

@@ -1,21 +1,23 @@
 import { memo, useEffect, useImperativeHandle, useRef } from "react";
 import {
   CORD_THICKNESS,
+  LOOP_THICKNESS,
   TASSEL_LENGTH,
   createRopeAnimation,
 } from "./ropeAnimation";
 import "./tassel.css";
 
 // Sizes are screen pixels. The drawing starts at the top of the bar, and the
-// fitting is screwed to the middle of it: a plate, a ring and a stud.
+// ring hangs from a small mount in the middle of it.
 const WIDTH = 60;
-const CX = WIDTH / 2;
 const BAR_HEIGHT = 44; // --bar-height in drawer.css
-const CY = BAR_HEIGHT / 2;
-const PLATE_RADIUS = 13;
-const RING_RADIUS = 8.5;
-const STUD_RADIUS = 4;
-const ANCHOR = { x: CX, y: CY + RING_RADIUS + 3 };
+const RING = { x: WIDTH / 2, y: BAR_HEIGHT / 2 };
+const RING_RADIUS = 10.5;
+
+// The light falls from the top left, as on the tassel's band.
+const RING_SHINE =
+  `M ${RING.x - RING_RADIUS} ${RING.y + 1} ` +
+  `A ${RING_RADIUS} ${RING_RADIUS} 0 0 1 ${RING.x - 5} ${RING.y - 9.2}`;
 
 const TAP_DISTANCE = 4; // px. Moving less than this isn't a pull.
 
@@ -28,6 +30,9 @@ const CAP =
   `M -5 ${CAP_BOTTOM} C -6.6 3.5 -4.4 -1.5 0 -1.5 ` +
   `S 6.6 3.5 5 ${CAP_BOTTOM} Z`;
 
+// The knot: the cord's end wound three times around it, slanting like the twist
+const KNOT_TURNS = [-3.7, 0, 3.7].map((y) => `M -4.6 ${y - 0.9} L 4.6 ${y + 0.9}`);
+const KNOT_SHINE = "M -3 -4.8 L -0.6 -4.4 M -3 -1.1 L -0.6 -0.7 M -3 2.6 L -0.6 3";
 
 /** Threads fanning out from the band, a little shorter towards the sides. */
 function makeFringe(count, topWidth, bottomWidth, length) {
@@ -51,6 +56,18 @@ const FRINGE_FRONT = makeFringe(8, 7, 14, FRINGE_LENGTH - 1.5);
 const getWindowShape = () =>
   `${window.innerWidth}x${window.innerHeight}@${window.devicePixelRatio}`;
 
+/** The layers of one piece of cord, which ropeAnimation.js fills in, in order. */
+function Cord({ part, thickness }) {
+  return (
+    <g data-part={part}>
+      <path className="cord-edge" strokeWidth={thickness + 3} />
+      <path className="cord" strokeWidth={thickness} />
+      <path className="cord-grooves" />
+      <path className="cord-shine" />
+    </g>
+  );
+}
+
 /**
  * The ring, cord and tassel. The ring is fixed to the bar. The cord hangs from
  * it, in front of the bar, and can be pulled.
@@ -66,7 +83,7 @@ function CurtainTassel({ ref, onPullStart, onPullMove, onPullEnd, onTap }) {
   const dragRef = useRef(null); // while pulling: see handlePointerDown
 
   useEffect(() => {
-    const animation = createRopeAnimation(svgRef.current, ANCHOR);
+    const animation = createRopeAnimation(svgRef.current, RING);
     animationRef.current = animation;
 
     // Without this, a finger's pull can be taken for scrolling and cancelled.
@@ -175,11 +192,32 @@ function CurtainTassel({ ref, onPullStart, onPullMove, onPullEnd, onTap }) {
       {/* ropeAnimation.js moves everything that has a data-part. */}
       <path data-part="grab" className="tassel-grab" />
 
+      {/* The loop goes through the ring: all of it behind, then the near half
+          again in front. */}
+      <Cord part="loopBack" thickness={LOOP_THICKNESS} />
+      <g className="tassel-fitting">
+        <circle className="ring-edge" cx={RING.x} cy={RING.y} r={RING_RADIUS} />
+        <circle className="tassel-ring" cx={RING.x} cy={RING.y} r={RING_RADIUS} />
+        <path className="ring-shine" d={RING_SHINE} />
+        <rect
+          className="tassel-metal"
+          x={RING.x - 4.5}
+          y={RING.y - RING_RADIUS - 4}
+          width="9"
+          height="7.5"
+          rx="2"
+        />
+      </g>
+      <Cord part="loopFront" thickness={LOOP_THICKNESS} />
+
       <g className="tassel-rope">
-        <path data-part="edge" className="cord-edge" />
-        <path data-part="cord" className="cord" strokeWidth={CORD_THICKNESS} />
-        <path data-part="grooves" className="cord-grooves" />
-        <path data-part="shine" className="cord-shine" />
+        <Cord part="cord" thickness={CORD_THICKNESS} />
+        <g data-part="knot">
+          <path className="knot-edge" d={KNOT_TURNS.join(" ")} />
+          <path className="knot-gap" d={KNOT_TURNS.join(" ")} />
+          <path className="knot-turn" d={KNOT_TURNS.join(" ")} />
+          <path className="cord-shine" d={KNOT_SHINE} />
+        </g>
         <g data-part="tassel">
           <g transform={`scale(${TASSEL_SCALE})`}>
             <path className="fringe-edge" d={FRINGE_BACK} />
@@ -196,23 +234,6 @@ function CurtainTassel({ ref, onPullStart, onPullMove, onPullEnd, onTap }) {
             />
           </g>
         </g>
-      </g>
-
-      {/* Fixed to the bar. The cord is looped around the ring's lower edge. */}
-      <g className="tassel-fitting">
-        <circle className="tassel-plate" cx={CX} cy={CY} r={PLATE_RADIUS} />
-        <circle className="ring-edge" cx={CX} cy={CY} r={RING_RADIUS} />
-        <circle className="tassel-ring" cx={CX} cy={CY} r={RING_RADIUS} />
-        <rect
-          className="cord-loop"
-          x={CX - 5.5}
-          y={CY + RING_RADIUS - 4}
-          width="11"
-          height="9.5"
-          rx="4"
-        />
-        <circle className="tassel-metal" cx={CX} cy={CY} r={STUD_RADIUS} />
-        <circle className="stud-shine" cx={CX - 1.2} cy={CY - 1.4} r="1.1" />
       </g>
     </svg>
   );

@@ -28,9 +28,10 @@
 }
 
 [data-theme="paper-theatre"] .map-title::before {
+  content: "";
+  filter: none;
   inset: 0 -6px 0 0;
   background: linear-gradient(rgb(255 236 200 / 0.09), transparent 40%), var(--bar);
-  mask: none;
   clip-path: polygon(
     0 4%, 9% 1%, 20% 3%, 33% 0, 47% 5%, 61% 2%, 78% 0, 90% 4%, 100% 2%,
     99.2% 22%, 99.8% 48%, 99% 71%, 100% 96%,

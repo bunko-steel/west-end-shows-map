@@ -111,6 +111,24 @@
   border-radius: var(--radius);
 }
 
+/* Runs from 0% to 100% once as the drawer opens, for a theme to use. It's here
+   and not in a look.css, or choosing that theme would set it off as well. */
+@property --opening {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 100%;
+}
+
+.drawer-bar[aria-expanded="true"] {
+  animation: bar-opening 0.5s linear;
+}
+
+@keyframes bar-opening {
+  from {
+    --opening: 0%;
+  }
+}
+
 .drawer-arrow {
   width: 15px;
   fill: none;

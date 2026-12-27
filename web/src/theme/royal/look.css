@@ -31,11 +31,12 @@
 
 /* The title block: ruled off, with a heavier line along the bottom */
 [data-theme="royal"] .map-title::before {
+  content: "";
+  filter: none;
   inset: 0 -4px 0 0;
   border: 1.5px solid var(--title);
   border-bottom-width: 5px;
   background: var(--grid), var(--land);
-  mask: none;
 }
 
 [data-theme="royal"] .drawer-bar {

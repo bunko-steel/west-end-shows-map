@@ -6,9 +6,11 @@
  * with no joints to show.
  */
 
+const FULL_THICKNESS = 9.5; // px. A thinner cord has a finer twist to match
 const TWIST_LENGTH = 6.8; // px between one strand and the next
 const TWIST_SLANT = 3.2; // px each strand runs along the cord, to either side
 const CURVE_STEPS = 5; // points added between each pair of nodes
+const CENTRE_STEP = 1.5; // px between points on the centre line
 
 const round = (value) => Math.round(value * 100) / 100;
 const toText = (points) =>
@@ -67,30 +69,49 @@ function measureLine(points) {
 }
 
 /**
- * @param {{x:number,y:number}[]} nodes
+ * Measures a cord through these nodes, ready for drawCord. Its at() gives any
+ * place along it.
+ */
+export const measureCord = (nodes) => measureLine(smooth(nodes));
+
+/**
+ * The twist is always counted from the cord's beginning, so two pieces of one
+ * cord match where they meet.
+ *
+ * @param {ReturnType<typeof measureCord>} line
  * @param {number} thickness
+ * @param {{ from?: number, to?: number }} [piece] - which part to draw, in px
  * @returns {{ cord: string, grooves: string, shine: string }} the cord's centre
  *   line, the dark lines between its strands, and a soft light on each strand
  */
-export function buildCord(nodes, thickness) {
-  const points = smooth(nodes);
-  const { length, at } = measureLine(points);
+export function drawCord({ length, at }, thickness, { from = 0, to = length } = {}) {
   const edge = thickness / 2;
+  const scale = thickness / FULL_THICKNESS;
+  const twist = TWIST_LENGTH * scale;
+  const slant = TWIST_SLANT * scale;
+  const centre = [];
+  const count = Math.max(1, Math.ceil((to - from) / CENTRE_STEP));
+  for (let i = 0; i <= count; i++) {
+    centre.push(at(from + ((to - from) * i) / count, 0));
+  }
   let grooves = "";
   let shine = "";
-  for (let s = TWIST_LENGTH / 2; s < length; s += TWIST_LENGTH) {
-    grooves += `M ${toText([
-      at(s - TWIST_SLANT, -edge),
-      at(s - TWIST_SLANT * 0.4, -edge * 0.5),
-      at(s + TWIST_SLANT * 0.4, edge * 0.5),
-      at(s + TWIST_SLANT, edge),
-    ])} `;
-    const middle = s + TWIST_LENGTH / 2;
-    if (middle > length) break;
+  const first = Math.max(0, Math.floor(from / twist));
+  for (let s = (first + 0.5) * twist; s < to; s += twist) {
+    if (s >= from) {
+      grooves += `M ${toText([
+        at(s - slant, -edge),
+        at(s - slant * 0.4, -edge * 0.5),
+        at(s + slant * 0.4, edge * 0.5),
+        at(s + slant, edge),
+      ])} `;
+    }
+    const middle = s + twist / 2;
+    if (middle < from || middle > to) continue;
     shine += `M ${toText([
-      at(middle - TWIST_SLANT * 0.5, -edge * 0.55),
-      at(middle + TWIST_SLANT * 0.2, edge * 0.15),
+      at(middle - slant * 0.5, -edge * 0.55),
+      at(middle + slant * 0.2, edge * 0.15),
     ])} `;
   }
-  return { cord: `M ${toText(points)}`, grooves, shine };
+  return { cord: `M ${toText(centre)}`, grooves, shine };
 }

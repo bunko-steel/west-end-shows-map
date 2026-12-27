@@ -1,4 +1,4 @@
-/** Ink and Wash: a watercolour on ivory paper, drawn with a fine pen. */
+/** Matinée (its id is still "ink-and-wash", for saved choices): a watercolour on ivory paper, drawn with a fine pen. */
 export default {
   displayFont: "Rye",
   scheme: "light",

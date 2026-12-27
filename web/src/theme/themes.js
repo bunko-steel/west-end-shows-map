@@ -23,7 +23,7 @@
  *   panel, panelText     the drawer's inside, and messages
  *   button, buttonText   buttons in the panel, and whatever is chosen there
  *   rope, ropeEdge       the cord and tassel, and their outline
- *   ropeMetal            the plate, ring, stud and band
+ *   ropeMetal            the ring, its mount and the tassel's band
  * TICKET
  *   paper, paperText     the information panel
  *   accent               production type and status
@@ -41,7 +41,7 @@ export const themes = {
     load: () => import("./opening-night"),
   },
   "ink-and-wash": {
-    label: "Ink and Wash",
+    label: "Matinée",
     load: () => import("./ink-and-wash"),
   },
   "paper-theatre": {

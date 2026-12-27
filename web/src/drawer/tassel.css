@@ -38,9 +38,12 @@
 }
 
 /* The theme's outline shows the rope up against the bar, parks and water. */
+.tassel :is(.cord, .cord-edge) {
+  stroke-linecap: butt; /* a piece ends exactly where the next takes over */
+}
+
 .cord-edge {
   stroke: var(--rope-edge);
-  stroke-width: 12.5px;
 }
 
 .fringe-edge {
@@ -79,11 +82,27 @@
   stroke-width: 0.7px;
 }
 
-.tassel-metal,
-.tassel-plate {
+/* The knot is wound from the same cord, so it has the same outline and shading. */
+.knot-edge {
+  stroke: var(--rope-edge);
+  stroke-width: 6.6px;
+}
+
+.knot-gap {
+  stroke: var(--rope-shade);
+  stroke-width: 4.2px;
+}
+
+.knot-turn {
+  stroke: var(--rope);
+  stroke-width: 2.8px;
+}
+
+/* One finish for all the metal */
+.tassel-metal {
   fill: url(#tassel-metal);
   stroke: var(--rope-edge);
-  stroke-width: 0.7px;
+  stroke-width: 0.9px;
 }
 
 .tassel-ring,
@@ -93,26 +112,14 @@
   stroke-width: 3px;
 }
 
-/* Darker than the ring lying on it */
-.tassel .tassel-plate {
-  fill: var(--metal-dark);
-  stroke-width: 1.5px;
-}
-
 .ring-edge {
   stroke: var(--rope-edge);
-  stroke-width: 5px;
+  stroke-width: 5.4px;
 }
 
-.cord-loop {
-  fill: var(--rope);
-  stroke: var(--rope-edge);
-  stroke-width: 0.9px;
-}
-
-.stud-shine {
-  fill: white;
-  opacity: 0.85;
+.tassel .ring-shine {
+  stroke: color-mix(in oklab, var(--rope-metal), white 75%);
+  stroke-width: 1px;
 }
 
 .metal-light {

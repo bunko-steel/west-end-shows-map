@@ -36,13 +36,14 @@
 
 /* A velvet panel edged with braid */
 [data-theme="burgundy"] .map-title::before {
+  content: "";
+  filter: none;
   inset: 0 -4px 0 0;
   border: 1.5px solid var(--frame);
   outline: 1px solid var(--frame);
   outline-offset: -6px;
   background: var(--velvet), #54141f;
   box-shadow: 0 6px 14px var(--shadow);
-  mask: none;
 }
 
 [data-theme="burgundy"] .drawer-bar {

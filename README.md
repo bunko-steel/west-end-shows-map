@@ -28,7 +28,7 @@ Other commands and the project's rules are in [CLAUDE.md](CLAUDE.md).
 
 ## Map styles
 
-The map has six illustrated styles: Opening Night (the default), Ink and Wash, Paper
+The map has six illustrated styles: Opening Night (the default), Matinée, Paper
 Theatre, Burgundy and Gold, Royal Blue, and Red and Ink. Code draws all of them from
 the same OpenStreetMap data, with no picture files.
 

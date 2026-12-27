@@ -308,3 +308,37 @@ for (const [id, { label }] of Object.entries(themes)) {
     await expectReadable(".ticket h2, .ticket-venue, .ticket-source", "ticket");
   });
 }
+
+// What the title is moved over: the busiest and the least like the land.
+const BEHIND_TITLE = {
+  "the river's edge": { x: 3750, y: 3500 },
+  "St James's Park and its lake": { x: 3100, y: 4000 },
+  "Waterloo Bridge": { x: 4050, y: 3050 },
+  "Oxford Street": { x: 2700, y: 2600 },
+};
+
+for (const [id, { label }] of Object.entries(themes)) {
+  test(`${label}: the title can be read wherever the map is`, async ({ page }) => {
+    test.setTimeout(60000);
+    await setTheme(page, id);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const [width, height] of [[1440, 900], [390, 844], [844, 390]]) {
+      await page.setViewportSize({ width, height });
+      await openMap(page);
+      const title = await page.locator(".map-title").boundingBox();
+      const k = 1.2;
+      const shift = {
+        x: (width / 2 - title.x - title.width / 2) / k,
+        y: (height / 2 - title.y - title.height / 2) / k,
+      };
+      for (const [name, { x, y }] of Object.entries(BEHIND_TITLE)) {
+        await showPlace(page, { x: x + shift.x, y: y + shift.y }, k);
+        await waitForMap(page);
+        const [{ total, poor }] = await measureText(page, ".map-title");
+        expect
+          .soft(poor / total, `${width}x${height}, over ${name}: share below 4.5:1`)
+          .toBeLessThan(0.01);
+      }
+    }
+  });
+}

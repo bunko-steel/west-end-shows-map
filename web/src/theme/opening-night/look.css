@@ -12,6 +12,7 @@
     rgb(255 178 74 / 0.32) 2.6px,
     transparent 4.4px
   );
+  --marquee: linear-gradient(transparent 60%, rgb(60 6 10 / 0.28)), var(--bar);
 }
 
 @media (max-height: 560px) {
@@ -109,8 +110,26 @@
 /* The bar is a marquee: bulbs along its lower edge */
 [data-theme="opening-night"] .drawer-bar {
   padding-bottom: 7px;
-  background: var(--bulbs) 50% 100% / 9px 9px repeat-x,
-    linear-gradient(transparent 60%, rgb(60 6 10 / 0.28)), var(--bar);
+  background: var(--bulbs) 50% 100% / 9px 9px repeat-x, var(--marquee);
+}
+
+/* The same bulbs unlit, lying over the lit ones. As the drawer opens they
+   appear, then clear from left to right. */
+[data-theme="opening-night"] .drawer-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle, #d98a45 0 1.4px, #7d1c10 1.9px 2.3px, transparent 2.8px)
+      50% 100% / 9px 9px repeat-x,
+    var(--marquee);
+  clip-path: inset(calc(100% - 9px) 0 0);
+  mask: linear-gradient(
+    to right,
+    transparent var(--opening),
+    #000 calc(var(--opening) + 8%)
+  );
+  opacity: calc(var(--opening) * 12); /* dims softly, not in one frame */
 }
 
 [data-theme="opening-night"] .drawer-panel {

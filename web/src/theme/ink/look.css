@@ -20,9 +20,10 @@
 }
 
 [data-theme="ink"] .map-title::before {
+  content: "";
+  filter: none;
   inset: 0 -4px 0 0;
   background: var(--marker);
-  mask: none;
   clip-path: polygon(
     0.3% 2%, 7% 0, 16% 2.5%, 31% 0.8%, 44% 2%, 58% 0, 71% 2.2%, 86% 0.6%, 99.6% 1.6%,
     100% 18%, 99.5% 37%, 99.9% 60%, 99.4% 81%, 99.8% 99%,

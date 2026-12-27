@@ -4,17 +4,38 @@
  * wakes when it is touched or the bar moves.
  *
  * All positions are measured from the bar, because the drawing is part of the
- * bar. The first node is tied to the ring and never moves.
+ * bar. The first node is the middle of the ring and never moves. The loop slides
+ * round the ring to face whichever way the cord pulls, and the knot sits on the
+ * cord itself, so the two can't come apart.
  */
 
 import { createRope, stepRope } from "./ropePhysics";
-import { buildCord } from "./ropeShape";
+import { drawCord, measureCord } from "./ropeShape";
 
 export const CORD_THICKNESS = 9.5;
 export const TASSEL_LENGTH = 50;
 
 const NODE_COUNT = 12;
-const MIN_CORD_LENGTH = 8;
+
+// Distances along the cord from the middle of the ring
+const LOOP_TOP = 4.6; // inside the ring
+const KNOT = 24;
+const GRAB_START = 15; // past the ring, which belongs to the button
+const MIN_CORD_LENGTH = KNOT + 4; // the knot then sits right on the tassel
+
+// The loop is the same cord, pulled a little thinner where it is folded.
+export const LOOP_THICKNESS = 7;
+const LOOP_SHAPE = [ // [along the cord, to the side] from the knot and back
+  [KNOT, -2.4],
+  [19, -4.6],
+  [12, -5.6],
+  [6.6, -4],
+  [LOOP_TOP, 0],
+  [6.6, 4],
+  [12, 5.6],
+  [19, 4.6],
+  [KNOT, 2.4],
+];
 
 // The physics always advances in equal steps, so the rope behaves the same on
 // a 60 Hz and a 120 Hz screen. Gravity is applied as gravity*dt^2 each step.
@@ -47,7 +68,7 @@ const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
 /**
  * @param {SVGSVGElement} svg - its height sets how far the rope hangs
- * @param {{x:number,y:number}} anchor - where the cord is tied, in px
+ * @param {{x:number,y:number}} anchor - the middle of the ring, in px
  */
 export function createRopeAnimation(svg, anchor) {
   const parts = {};
@@ -80,20 +101,56 @@ export function createRopeAnimation(svg, anchor) {
     return { x: clientX - rect.left, y: clientY - rect.top };
   };
 
+  /** Draws one piece of cord: its outline, colour, twist and highlights. */
+  const drawPiece = (group, line, thickness, piece) => {
+    const { cord, grooves, shine } = drawCord(line, thickness, piece);
+    const [edge, body, dark, light] = group.children;
+    edge.setAttribute("d", cord);
+    body.setAttribute("d", cord);
+    dark.setAttribute("d", grooves);
+    light.setAttribute("d", shine);
+    return cord;
+  };
+
+  const drawLoop = (knot) => {
+    const dx = (knot.x - anchor.x) / KNOT;
+    const dy = (knot.y - anchor.y) / KNOT;
+    const loop = measureCord(
+      LOOP_SHAPE.map(([along, side]) => ({
+        x: anchor.x + dx * along + dy * side,
+        y: anchor.y + dy * along - dx * side,
+      }))
+    );
+    // All of it goes behind the ring, then half of it again in front.
+    drawPiece(parts.loopBack, loop, LOOP_THICKNESS);
+    drawPiece(parts.loopFront, loop, LOOP_THICKNESS, { to: loop.length / 2 });
+  };
+
+  const place = (part, { x, y }, angle) =>
+    part.setAttribute(
+      "transform",
+      `translate(${x} ${y}) rotate(${(angle * 180) / Math.PI - 90})`
+    );
+
   const draw = () => {
-    const { cord, grooves, shine } = buildCord(nodes, CORD_THICKNESS);
+    const line = measureCord(nodes);
+    const knot = line.at(KNOT, 0);
+    const beforeKnot = line.at(KNOT - 3, 0);
+    const afterKnot = line.at(KNOT + 3, 0);
+    drawPiece(parts.cord, line, CORD_THICKNESS, { from: KNOT });
+    drawLoop(knot);
+    place(
+      parts.knot,
+      knot,
+      Math.atan2(afterKnot.y - beforeKnot.y, afterKnot.x - beforeKnot.x)
+    );
+
     const tip = nodes.at(-1);
     const beforeTip = nodes.at(-3);
     const angle = Math.atan2(tip.y - beforeTip.y, tip.x - beforeTip.x);
-    parts.edge.setAttribute("d", cord);
-    parts.cord.setAttribute("d", cord);
-    parts.grooves.setAttribute("d", grooves);
-    parts.shine.setAttribute("d", shine);
-    parts.tassel.setAttribute(
-      "transform",
-      `translate(${tip.x} ${tip.y}) rotate(${(angle * 180) / Math.PI - 90})`
-    );
+    place(parts.tassel, tip, angle);
     // What you can grab follows the rope, so it never blocks the map beside it.
+    const { cord } = drawCord(line, CORD_THICKNESS, { from: GRAB_START });
     const endX = tip.x + Math.cos(angle) * TASSEL_LENGTH;
     const endY = tip.y + Math.sin(angle) * TASSEL_LENGTH;
     parts.grab.setAttribute("d", `${cord} L ${endX} ${endY}`);

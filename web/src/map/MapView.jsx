@@ -44,6 +44,7 @@ const theatres = withIsolation(
   listings.map((t) => ({ ...t, ...project(t.lat, t.lng) }))
 );
 const initialBox = getCoreBox(theatres);
+const TITLE = "THE WEST END";
 const NO_STATIONS = [];
 const showPlaces = getShowPlaces(theatres);
 const theatrePlaces = getTheatrePlaces(theatres);
@@ -367,8 +368,9 @@ function MapView() {
       <h1
         ref={titleRef}
         className={`map-title ${isTitleReady ? "is-ready" : ""}`}
+        data-text={TITLE} // for the glow behind it: see map.css
       >
-        THE WEST END
+        {TITLE}
       </h1>
       <MapStatus
         status={
