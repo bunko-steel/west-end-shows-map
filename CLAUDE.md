@@ -15,7 +15,7 @@ reviews and commits it. Creating and switching branches is fine.
 - `npm run dev -w web`: run the site
 - `npm run lint -w web` and `npm run build -w web`: both must pass
 - `npm run test:layout -w web`: Playwright checks of the layout, drawer, search,
-  filter, tickets, every theme, real contrast on screen and photo credits. Several
+  filter, tickets, every theme, loading failures, contrast and photo credits. Several
   minutes: add a file name, such as `-- themes`, to run one part. The first time, run
   `npx playwright install --no-shell chromium webkit` in `web/`.
 - `npm run check-photos -w web`: only the photo licences and credits, in seconds
@@ -77,6 +77,32 @@ keeps them and moves them with the camera.
 - Limits on resolution and the number of tiles are at the top of `mapPainter.js`.
   They keep phones from running out of memory: measure before raising them.
 - Only the active theme is downloaded and drawn. Its tiles are dropped on a change.
+
+## Loading must always end
+
+The map appears, or the visitor is told it couldn't load and can try again. It must
+never load for ever. `web/tests/loading.spec.js` breaks each file in turn.
+
+- Every step has a time limit in `shared/stallTimer.js`. It counts only time when
+  nothing arrives, so slow connections aren't cut off, nor laptops that were asleep.
+- `map/tileSource.js` draws in a worker, then in one new worker, then in the page,
+  then gives up. No step is retried without end.
+- Never import a failed module again from the same page or worker: browsers can
+  remember the failure. A new worker or a reload forgets it.
+- Never import anything in `map/drawing/worker.js` that a map style also uses. Safari
+  18 would run the worker twice and the map would never appear. Playwright's Safari
+  is newer and doesn't show this, so also try real Safari after changing the worker.
+- One tile that can't be drawn is left out. It must not hide the others.
+- A theme that can't load leaves the old map and theme in place.
+- `shared/pageGuard.js` is copied into each HTML page, because it covers the time
+  before our own files arrive. It must not import anything.
+- If files are missing because a new version was deployed, only `pageGuard.js` may
+  reload the page, and only once in ten minutes.
+- "Try again" must restart whichever step failed. Theatres, search and tickets work
+  throughout.
+- Log each failure once, starting with `Map:`, `Theme:` or `Page:` and the step.
+- `web/vercel.json` lets browsers keep `/assets/` for a year, because those names
+  change with their contents. HTML pages must always be checked for a new version.
 
 ## Overpass (OpenStreetMap) rules
 

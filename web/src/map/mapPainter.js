@@ -11,6 +11,10 @@
  *   shown     sharp, for the scale where the map last came to rest
  *   next      being drawn for the scale it is at now. It replaces `shown` once
  *             it covers the window, so its tiles never appear one by one.
+ *
+ * A tile that can't be drawn is left out, and the overview shows through. Only
+ * when nothing at all can be drawn does the map count as failed. tileSource.js
+ * decides that.
  */
 
 import { createTileSource } from "./tileSource";
@@ -28,7 +32,6 @@ const KEPT_ROWS = 2; // tiles further out than this are thrown away
 const OVERVIEW = { k: 0.56, ratio: 0.5 };
 
 const MOST_TILES = 90; // in one layer, before the far ones go
-const RETRY_MS = 3000; // after a tile fails, which should never happen
 
 const REST_MS = 130; // the zoom counts as finished after this long
 const LAYER_FADE_MS = 220;
@@ -46,11 +49,15 @@ const getKey = (column, row) => `${column},${row}`;
 /**
  * @param {HTMLCanvasElement} canvas
  * @param {() => void} onReady - the first complete picture is on screen
+ * @param {(step: string | null) => void} onFail - the map can't be drawn, and
+ *   which step failed, or null once it is being tried again
  */
-export function createMapPainter(canvas, { onReady }) {
-  const ctx = canvas.getContext("2d", { alpha: false });
+export function createMapPainter(canvas, { onReady, onFail }) {
+  // Null while there is no memory for it, so it is asked for again each time.
+  const getContext = () => canvas.getContext("2d", { alpha: false });
+  let ctx = null;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  let source = createTileSource();
+  let source = createTileSource({ onFail });
   let isLoaded = false;
   let isReady = false;
   let isDestroyed = false;
@@ -66,7 +73,7 @@ export function createMapPainter(canvas, { onReady }) {
     k,
     ratio,
     look,
-    tiles: new Map(), // "column,row" -> { image, arrivedAt } or { isAsked }
+    tiles: new Map(), // "column,row" -> { image, arrivedAt }, { isAsked } or { isFailed }
     shownAt: 0,
   });
 
@@ -113,24 +120,32 @@ export function createMapPainter(canvas, { onReady }) {
     return missing.sort((a, b) => a.distance - b.distance);
   };
 
-  const isComplete = (layer) => {
+  const everyTile = (layer, check) => {
     const range = getRange(layer);
     for (let row = range.top; row <= range.bottom; row++) {
       for (let column = range.left; column <= range.right; column++) {
-        if (!layer.tiles.get(getKey(column, row))?.image) return false;
+        if (!check(layer.tiles.get(getKey(column, row)))) return false;
       }
     }
     return true;
   };
+  const hidesAllBelow = (layer) => everyTile(layer, (tile) => tile?.image);
+  /** Nothing more is coming, even if a tile failed. */
+  const isComplete = (layer) =>
+    everyTile(layer, (tile) => tile?.image || tile?.isFailed);
+  const isEmpty = (layer) => everyTile(layer, (tile) => !tile?.image);
 
   /** What to draw next: the window, then the overview, then just outside. */
   const pickTile = () => {
     const { overview, shown, next } = layers;
-    const everything = { left: 0, top: 0, right: 99, bottom: 99 };
+    const everything = 99;
+    const current = next ?? shown;
+    // The old theme's overview isn't worth finishing.
+    const isOld = overview && overview.look !== current?.look;
     return (
-      findMissing(next ?? shown, 0)[0] ??
-      findMissing(overview, everything.right)[0] ??
-      findMissing(next ?? shown, SPARE_ROWS)[0]
+      findMissing(current, 0)[0] ??
+      (isOld ? undefined : findMissing(overview, everything)[0]) ??
+      findMissing(current, SPARE_ROWS)[0]
     );
   };
 
@@ -142,36 +157,31 @@ export function createMapPainter(canvas, { onReady }) {
       const key = getKey(column, row);
       layer.tiles.set(key, { isAsked: true });
       asked++;
+      const isWanted = () => !layer.isDiscarded && !isDestroyed;
+      const request = {
+        styleId: layer.look.styleId,
+        isTubeShown: layer.look.isTubeShown,
+        k: layer.k,
+        ratio: layer.ratio,
+        size: TILE_SIZE,
+        column,
+        row,
+      };
       source
-        .draw({
-          styleId: layer.look.styleId,
-          isTubeShown: layer.look.isTubeShown,
-          k: layer.k,
-          ratio: layer.ratio,
-          size: TILE_SIZE,
-          column,
-          row,
-        })
+        .draw(request, isWanted)
         .then(
           (image) => {
-            asked--;
-            if (layer.isDiscarded || isDestroyed) {
-              image.close?.();
-              return;
-            }
-            layer.tiles.set(key, { image, arrivedAt: performance.now() });
+            if (!isWanted()) image?.close?.();
+            else layer.tiles.set(key, { image, arrivedAt: performance.now() });
             if (layer.tiles.size > MOST_TILES) throwAwayFarTiles(layer);
           },
           (error) => {
-            asked--;
-            console.error("Could not draw part of the map:", error);
-            setTimeout(() => {
-              layer.tiles.delete(key);
-              if (!isDestroyed && !layer.isDiscarded) askForTiles();
-            }, RETRY_MS);
+            console.warn(`Map: tile ${key} was left out.`, error);
+            layer.tiles.set(key, { isFailed: true });
           }
         )
         .then(() => {
+          asked--;
           if (isDestroyed) return;
           finishNext();
           requestPaint();
@@ -180,15 +190,27 @@ export function createMapPainter(canvas, { onReady }) {
     }
   };
 
+  const isUpToDate = (layer) => layer?.look === look;
+
   /** Brings in the sharper layer once it covers the whole window. */
   const finishNext = () => {
-    const { next } = layers;
+    const { next, overview } = layers;
     if (!next || !isComplete(next)) return;
+    // With no sharp tile at all, the overview has to be there instead.
+    const isOverviewReady =
+      isUpToDate(overview) && isComplete(overview) && !isEmpty(overview);
+    if (isEmpty(next) && !isOverviewReady) return;
     discard(fading);
     fading = layers.shown;
     next.shownAt = performance.now();
     if (!fading) next.shownAt = -Infinity; // nothing to fade from
     layers = { ...layers, shown: next, next: null };
+    // Not sooner: until now it lay under the old theme's map, which may have to
+    // stay if the new one can't be drawn.
+    if (!isUpToDate(overview)) {
+      discard(overview);
+      layers.overview = makeLayer(OVERVIEW.k, OVERVIEW.ratio);
+    }
     if (!isReady) {
       isReady = true;
       paint();
@@ -199,8 +221,8 @@ export function createMapPainter(canvas, { onReady }) {
   const throwAwayFarTiles = (layer) => {
     if (!layer) return;
     const range = getRange(layer, KEPT_ROWS);
-    for (const [key, { image }] of layer.tiles) {
-      if (!image) continue;
+    for (const [key, { image, isFailed }] of layer.tiles) {
+      if (!image && !isFailed) continue;
       const [column, row] = key.split(",").map(Number);
       const isNear =
         column >= range.left &&
@@ -208,7 +230,7 @@ export function createMapPainter(canvas, { onReady }) {
         row >= range.top &&
         row <= range.bottom;
       if (isNear) continue;
-      image.close?.();
+      image?.close?.();
       layer.tiles.delete(key);
     }
   };
@@ -223,10 +245,8 @@ export function createMapPainter(canvas, { onReady }) {
     if (isRight(layers.next)) return;
     discard(layers.next);
     layers.next = isRight(layers.shown) ? null : makeLayer(k, ratio);
-    if (layers.overview?.look !== look) {
-      discard(layers.overview);
-      layers.overview = makeLayer(OVERVIEW.k, OVERVIEW.ratio);
-    }
+    layers.overview ??= makeLayer(OVERVIEW.k, OVERVIEW.ratio);
+    source.prune();
     askForTiles();
   };
 
@@ -251,7 +271,7 @@ export function createMapPainter(canvas, { onReady }) {
       for (let column = range.left; column <= range.right; column++) {
         const tile = layer.tiles.get(getKey(column, row));
         if (!tile?.image) {
-          isSolid = false;
+          if (!tile?.isFailed) isSolid = false;
           continue;
         }
         // Tiles that were there when the layer appeared fade with it.
@@ -278,6 +298,8 @@ export function createMapPainter(canvas, { onReady }) {
     cancelAnimationFrame(frame);
     frame = 0;
     if (!camera || !look) return;
+    ctx ??= getContext();
+    if (!ctx) return;
     const { size } = camera;
     const ratio = getPixelRatio(size);
     const width = Math.round(size.width * ratio);
@@ -292,8 +314,6 @@ export function createMapPainter(canvas, { onReady }) {
     const stack = [];
     for (const layer of [shown, fading, overview]) {
       if (!layer) continue;
-      // The old theme's overview would show through as the wrong colour.
-      if (layer === overview && shown && shown.look !== layer.look) continue;
       stack.unshift(layer);
       if (isSettled(layer, now)) break;
     }
@@ -320,11 +340,27 @@ export function createMapPainter(canvas, { onReady }) {
       ({ arrivedAt }) => arrivedAt && now - arrivedAt < TILE_FADE_MS
     );
 
-  const isSettled = (layer, now) => isComplete(layer) && !isFading(layer, now);
+  const isSettled = (layer, now) => hidesAllBelow(layer) && !isFading(layer, now);
 
   const requestPaint = () => {
     if (!frame) frame = requestAnimationFrame(paint);
   };
+
+  const discardAll = () => {
+    [fading, ...Object.values(layers)].forEach(discard);
+    fading = null;
+    layers = { overview: null, shown: null, next: null };
+  };
+
+  // The graphics chip was reset, after sleep for instance, and took the finished
+  // tiles with it.
+  const handleRestored = () => {
+    console.warn("Map: the graphics memory was lost. Drawing it again.");
+    discardAll();
+    sharpen();
+    requestPaint();
+  };
+  canvas.addEventListener("contextrestored", handleRestored);
 
   const waitForRest = () => {
     clearTimeout(restTimer);
@@ -335,12 +371,23 @@ export function createMapPainter(canvas, { onReady }) {
   };
 
   return {
-    /** Gets the two map files, and rejects if they can't be used. */
-    async load(files) {
-      await source.load(files);
-      if (isDestroyed) return;
+    /** Gets the two map files. */
+    load(files) {
+      source.load(files);
       isLoaded = true;
       sharpen();
+      askForTiles();
+    },
+
+    /** Starts the drawing again from the beginning, keeping what is there. */
+    retry() {
+      for (const layer of Object.values(layers)) {
+        for (const [key, { isFailed }] of layer?.tiles ?? []) {
+          if (isFailed) layer.tiles.delete(key);
+        }
+      }
+      onFail(null);
+      source.restart();
       askForTiles();
     },
 
@@ -348,6 +395,8 @@ export function createMapPainter(canvas, { onReady }) {
     setLook(next) {
       look = next;
       sharpen();
+      // Another theme may work where the last one didn't.
+      if (source.isStuck()) this.retry();
       requestPaint();
     },
 
@@ -395,7 +444,8 @@ export function createMapPainter(canvas, { onReady }) {
       isDestroyed = true;
       cancelAnimationFrame(frame);
       clearTimeout(restTimer);
-      [fading, ...Object.values(layers)].forEach(discard);
+      canvas.removeEventListener("contextrestored", handleRestored);
+      discardAll();
       source.destroy();
       source = null;
     },

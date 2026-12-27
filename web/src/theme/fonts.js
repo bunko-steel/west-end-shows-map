@@ -8,7 +8,7 @@ const settled = new Set();
 
 function waitForStylesheet() {
   const link = document.querySelector("link[data-fonts]");
-  // Its media is "print" until it has loaded: see index.html.
+  // Its media is "print" until it has loaded: see shared/pageGuard.js.
   if (!link || link.media === "all") return Promise.resolve();
   return new Promise((resolve) => {
     link.addEventListener("load", resolve, { once: true });

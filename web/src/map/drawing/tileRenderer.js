@@ -13,7 +13,7 @@ const decode = (buffer) => JSON.parse(new TextDecoder().decode(buffer));
 
 export function createTileRenderer() {
   let geometry = null;
-  let current = { id: null, style: null };
+  let lastStyle = null;
 
   return {
     /** Both files, as they came from the server. */
@@ -21,18 +21,18 @@ export function createTileRenderer() {
       geometry = buildGeometry(decode(map), decode(tube));
     },
 
+    getStyle: loadMapStyle,
+
     /** @returns a canvas `size` pixels square */
-    async draw({ styleId, k, ratio, column, row, size, isTubeShown }) {
-      if (current.id !== styleId) {
-        const style = await loadMapStyle(styleId);
-        clearTextures();
-        current = { id: styleId, style };
-      }
+    draw(style, { k, ratio, column, row, size, isTubeShown }) {
+      if (style !== lastStyle) clearTextures();
+      lastStyle = style;
       const canvas = makeCanvas(size, size);
       const ctx = canvas.getContext("2d", { alpha: false });
+      if (!ctx) throw new Error("no memory left for a canvas");
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      current.style.draw(
+      style.draw(
         createTile({ ctx, geometry, k, ratio, column, row, size, isTubeShown })
       );
       return canvas;

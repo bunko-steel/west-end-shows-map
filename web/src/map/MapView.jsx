@@ -28,6 +28,7 @@ import {
   getTheatrePlaces,
 } from "../search/places";
 import { useFontReady } from "../theme/fonts";
+import { themes } from "../theme/themes";
 import { useTheme } from "../theme/useTheme";
 import { getCoreBox } from "./camera";
 import { createMapCamera } from "./createMapCamera";
@@ -57,6 +58,7 @@ const THEATRE_SCALES = { minScale: 1.9, maxScale: 3 };
 const STATION_SCALES = { minScale: 1.3, maxScale: 2 };
 
 const CLEARED_NOTE_MS = 8000;
+const FAILED_THEME_MS = 12000;
 
 /** Where an element comes to rest, ignoring any animation it is part way through. */
 function getLayoutBox({ offsetLeft, offsetTop, offsetWidth, offsetHeight }) {
@@ -69,10 +71,12 @@ function getLayoutBox({ offsetLeft, offsetTop, offsetWidth, offsetHeight }) {
 }
 
 function MapView() {
-  const { themeId, theme } = useTheme();
+  const { themeId, theme, failedId, retryTheme, dismissFailure } = useTheme();
   const isTitleReady = useFontReady(theme.displayFont);
-  const { status, data, retry, fail } = useMapData();
+  const { status, data, retry } = useMapData();
   const [isDrawn, setIsDrawn] = useState(false);
+  const [failedStep, setFailedStep] = useState(null); // of drawing the map
+  const [attempt, setAttempt] = useState(0);
 
   // Kept after closing, so the card can fade out with its text still in it.
   const [selection, setSelection] = useState({ id: null, isOpen: false });
@@ -109,6 +113,7 @@ function MapView() {
   useEffect(() => {
     const painter = createMapPainter(canvasRef.current, {
       onReady: () => setIsDrawn(true),
+      onFail: setFailedStep,
     });
     const camera = createMapCamera(surfaceRef.current, {
       initialBox,
@@ -139,8 +144,22 @@ function MapView() {
   }, [themeId, theme, showTube]);
 
   useEffect(() => {
-    if (data) painterRef.current.load(data.files).catch(fail);
-  }, [data, fail]);
+    if (data) painterRef.current.load(data.files);
+  }, [data]);
+
+  /** Starts again whatever failed, or is taking too long. */
+  const handleRetry = () => {
+    setAttempt((n) => n + 1);
+    if (status !== "ready" || failedStep === "data") retry();
+    if (failedStep !== "data") painterRef.current.retry();
+    else setFailedStep(null);
+  };
+
+  useEffect(() => {
+    if (!failedId) return;
+    const timer = setTimeout(dismissFailure, FAILED_THEME_MS);
+    return () => clearTimeout(timer);
+  }, [failedId, dismissFailure]);
 
   /** Everything lying over the map, where it will be once it stops moving. */
   const getObstacles = useCallback(() => {
@@ -352,8 +371,17 @@ function MapView() {
         THE WEST END
       </h1>
       <MapStatus
-        status={status === "ready" && !isDrawn ? "loading" : status}
-        onRetry={retry}
+        status={
+          status === "failed" || failedStep
+            ? "failed"
+            : isDrawn
+              ? "ready"
+              : "loading"
+        }
+        attempt={attempt}
+        onRetry={handleRetry}
+        failedTheme={themes[failedId]?.label}
+        onRetryTheme={retryTheme}
       />
       <FilterNote
         ref={noteRef}
