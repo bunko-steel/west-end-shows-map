@@ -56,6 +56,7 @@ for (const [id, { label }] of Object.entries(themes)) {
       ["accent", "paper"],
       ["stripText", "strip"],
       ["posterInk", "accent"],
+      ["chosenText", "chosen"],
     ];
     for (const [front, back] of text) {
       expectAtLeast(4.5, `${front} on ${back}`, contrast(c[front], c[back]));
@@ -89,10 +90,11 @@ for (const [id, { label }] of Object.entries(themes)) {
     const twoTone = [
       ["focus", "focusHalo", [...MAP_ROLES, "panel", "paper", "bar"]],
       ["rope", "ropeEdge", ["land", "park", "water", "roadMain"]],
+      ["chosen", "labelOutline", MAP_ROLES], // the label on the chosen place,
       ["ropeMetal", "ropeEdge", ["land", "park", "water", "bar", "roadMain"]],
       ["stripText", "strip", ["land", "paper", "park", "water"]], // close button
       ["bar", "barTrim", ["land"]],
-      ["label", "labelOutline", MAP_ROLES], // a station found by searching
+      ["label", "labelOutline", MAP_ROLES], // theatre names
     ];
     for (const [inner, edge, backdrops] of twoTone) {
       for (const backdrop of backdrops) {
@@ -106,6 +108,9 @@ for (const [id, { label }] of Object.entries(themes)) {
         );
       }
     }
+    // The cord crosses the bar, so its own colour must stand out, or its edge.
+    expectAtLeast(3, "rope against bar", Math.max(contrast(c.rope, c.bar), contrast(c.ropeEdge, c.bar)));
+    expect.soft(contrast(c.rope, c.bar), "rope blends into bar").toBeGreaterThan(1.7);
     expectAtLeast(3, "marker against land", contrast(c.marker, c.land));
     expectAtLeast(3, "focus ring tones", contrast(c.focus, c.focusHalo));
 
@@ -298,6 +303,7 @@ for (const [id, { label }] of Object.entries(themes)) {
     await openCard(page);
     await expectReadable(".search-label, .place-title, .place-detail", "drawer");
     await expectReadable(".option-button, .option-switch, .palette-name", "drawer");
+    await expectReadable(".chosen-label tspan", "chosen theatre");
     await expectReadable(".ticket-strip span", "ticket");
     await expectReadable(".ticket h2, .ticket-venue, .ticket-source", "ticket");
   });

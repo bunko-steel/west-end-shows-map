@@ -6,8 +6,8 @@
  * with no joints to show.
  */
 
-const TWIST_LENGTH = 4.6; // px between one strand and the next
-const TWIST_SLANT = 2.1; // px each strand runs along the cord, to either side
+const TWIST_LENGTH = 6.8; // px between one strand and the next
+const TWIST_SLANT = 3.2; // px each strand runs along the cord, to either side
 const CURVE_STEPS = 5; // points added between each pair of nodes
 
 const round = (value) => Math.round(value * 100) / 100;

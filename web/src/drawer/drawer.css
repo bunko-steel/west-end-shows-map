@@ -1,6 +1,6 @@
 .drawer {
   --bar-height: 44px;
-  --cord-hang: 104px; /* how far the rope hangs below the bar */
+  --cord-hang: 110px; /* how far the rope hangs below the bar */
 
   /* The tallest the panel can be, with the bar and rope still on screen. Below
      them, 32px is left for the map credit, or 8px above a phone's keyboard. */
@@ -95,7 +95,7 @@
   gap: 10px;
   width: 100%;
   height: var(--bar-height);
-  padding: 0 60px; /* leaves room for the ring */
+  padding: 0 60px; /* leaves room for the rope */
   border: none;
   border-radius: 0 0 var(--radius) var(--radius);
   background: var(--bar);
@@ -208,7 +208,7 @@
 /* Short windows have no room to spare, so the rope is short as well. */
 @media (max-height: 560px) {
   .drawer {
-    --cord-hang: 62px;
+    --cord-hang: 72px;
   }
 
   /* Just short enough that the buttons below still show whole. */

@@ -7,6 +7,7 @@ import {
   getCamera,
   getCentre,
   grabRope,
+  inspectChosen,
   openCard,
   openDrawer,
   openMap,
@@ -51,7 +52,7 @@ async function watchRing(page) {
       const [ring, bar, reveal] = parts.map((p) => p.getBoundingClientRect());
       window.__frames.push({
         x: bar.right - (ring.left + ring.right) / 2,
-        y: bar.bottom - (ring.top + ring.bottom) / 2,
+        y: (bar.top + bar.bottom) / 2 - (ring.top + ring.bottom) / 2,
         barTop: bar.top,
         gap: Math.abs(bar.top - reveal.bottom),
         blank: reveal.height - panel.offsetHeight, // more than the panel fills
@@ -78,6 +79,11 @@ function expectAttached(frames, what, { minTravel = 100, minFrames = 15 } = {}) 
   expect(spread("barTop"), `${what}: the bar moved`).toBeGreaterThan(minTravel);
   expect(spread("x"), `${what}: ring sideways`).toBeLessThan(1);
   expect(spread("y"), `${what}: ring up or down`).toBeLessThan(1);
+  for (const { x, y } of frames) {
+    expect(Math.abs(y), `${what}: ring in the middle of the bar`).toBeLessThan(1);
+    expect(x, `${what}: ring near the right-hand end`).toBeGreaterThan(14);
+    expect(x, `${what}: ring near the right-hand end`).toBeLessThan(40);
+  }
   expect(new Set(frames.map((f) => f.cordStart)).size, `${what}: cord`).toBe(1);
   expect(Math.max(...frames.map((f) => f.gap)), `${what}: gap`).toBeLessThan(1);
   expect(Math.max(...frames.map((f) => f.blank)), `${what}: blank strip`)
@@ -166,8 +172,43 @@ test("the rope's grab area leaves the map beside it free", async ({ page }) => {
   expect(await at(x + 24, y)).toBe(false);
   // The fitting on the bar still counts as the button.
   const ring = await page.locator(".tassel-ring").boundingBox();
-  expect(await at(ring.x + ring.width / 2, ring.y - 6)).toBe(false);
+  const middle = ring.x + ring.width / 2;
+  expect(await at(middle, ring.y - 6)).toBe(false);
+  expect(await at(middle, ring.y + ring.height / 2)).toBe(false);
 });
+
+for (const [width, height] of [[360, 640], [390, 844], [681, 700], [844, 390], [1440, 900]]) {
+  test(`${width}x${height}: the rope hangs in front of the bar, clear of its label`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openMap(page);
+    const { label, rope, barBox } = await page.evaluate(() => {
+      const range = document.createRange();
+      const button = document.querySelector(".drawer-bar");
+      range.selectNodeContents(button);
+      const box = (el) => el.getBoundingClientRect().toJSON();
+      return {
+        label: box(range),
+        rope: box(document.querySelector(".tassel-grab")),
+        barBox: box(button),
+      };
+    });
+    const arrow = await page.locator(".drawer-arrow").boundingBox();
+    const labelEnd = Math.max(label.right, arrow.x + arrow.width);
+    // 22px is half of what a finger can take hold of.
+    expect(rope.left + rope.width / 2 - 22).toBeGreaterThan(labelEnd);
+
+    // A press on the cord where it crosses the bar still works the bar.
+    const [x, y] = [rope.left + rope.width / 2, barBox.bottom - 5];
+    await page.mouse.click(x, y);
+    await expect(bar(page, true)).toBeVisible();
+    await waitForDrawer(page);
+    const { y: top, height: tall } = await page.locator(".drawer-bar").boundingBox();
+    await page.mouse.click(x, top + tall - 5);
+    await expect(bar(page, false)).toBeVisible();
+  });
+}
 
 test("before typing, every current show is listed from A to Z", async ({
   page,
@@ -293,35 +334,6 @@ test("search works from the keyboard @safari", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(bar(page, false)).toBeFocused();
 });
-
-/** The centre of the chosen marker, and how much of it something covers. */
-const inspectChosen = (page) =>
-  page.evaluate(() => {
-    const marker = document.querySelector(
-      '.theatre[aria-pressed="true"] .theatre-ring, ' +
-        ".station[data-highlighted] .station-ring"
-    );
-    const box = marker.getBoundingClientRect();
-    const covers = [".drawer", ".tassel", ".map-title", ".map-card"].filter(
-      (selector) => {
-        const element = document.querySelector(selector);
-        if (getComputedStyle(element).opacity === "0") return false;
-        const other = element.getBoundingClientRect();
-        return (
-          box.left < other.right &&
-          other.left < box.right &&
-          box.top < other.bottom &&
-          other.top < box.bottom
-        );
-      }
-    );
-    const isInside =
-      box.left >= 0 &&
-      box.top >= 0 &&
-      box.right <= innerWidth &&
-      box.bottom <= innerHeight;
-    return { covers, isInside };
-  });
 
 /** Records the camera on every frame, to check the coverage rule on the way. */
 const watchCamera = (page) =>
@@ -498,7 +510,7 @@ test("tube lines are off until asked for, and stations always show", async ({
   await rows(page).filter({ hasText: "Tube station" }).click();
   const found = page.locator(".station[data-highlighted]");
   await expect(found).toHaveText("Covent Garden");
-  await expect(found.locator(".station-ring")).toBeVisible();
+  await expect(page.locator(".chosen-label")).toHaveText("Covent Garden");
   await expect(tube).not.toBeChecked();
 });
 
@@ -782,4 +794,59 @@ test("choosing a marker after a search still uncovers it", async ({ page }) => {
   await expect
     .poll(() => inspectChosen(page))
     .toEqual({ covers: [], isInside: true });
+});
+
+test("each filter highlight fills its section, curved only at the ends", async ({
+  page,
+}) => {
+  for (const theme of themeIds) {
+    await page.goto("about:blank");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript((id) => localStorage.setItem("west-end-theme", id), theme);
+    await openMap(page);
+    await openDrawer(page);
+    const measure = () =>
+      page.locator(".filter").evaluate((filter) => {
+        const outer = parseFloat(getComputedStyle(filter).borderTopLeftRadius);
+        const line = parseFloat(getComputedStyle(filter).borderTopWidth);
+        const box = filter.getBoundingClientRect();
+        const choices = [...filter.querySelectorAll(".filter-choice")];
+        return {
+          inner: Math.max(0, outer - line),
+          gaps: [
+            choices[0].getBoundingClientRect().left - box.left - line,
+            box.right - line - choices.at(-1).getBoundingClientRect().right,
+            ...choices.flatMap((choice) => {
+              const { top, bottom } = choice.getBoundingClientRect();
+              return [top - box.top - line, box.bottom - line - bottom];
+            }),
+          ],
+          corners: choices.map((choice) => {
+            const style = getComputedStyle(choice);
+            return ["TopLeft", "BottomLeft", "TopRight", "BottomRight"].map(
+              (corner) => parseFloat(style[`border${corner}Radius`])
+            );
+          }),
+        };
+      });
+    const check = ({ inner, gaps, corners }, what) => {
+      for (const gap of gaps) expect(Math.abs(gap), what).toBeLessThan(0.1);
+      corners.forEach((radii, i) => {
+        const [left, right] = [i === 0, i === corners.length - 1];
+        const expected = [left, left, right, right].map((on) => (on ? inner : 0));
+        // Browsers round the border to whole pixels, so up to 0.5 out
+        radii.forEach((radius, c) =>
+          expect(Math.abs(radius - expected[c]), what).toBeLessThanOrEqual(0.5)
+        );
+      });
+    };
+    check(await measure(), theme);
+    // Any number of types
+    await page.locator(".filter-choice").nth(1).evaluate((el) => el.remove());
+    check(await measure(), `${theme}, three`);
+    await page.locator(".filter-choice").nth(1).evaluate((el) => {
+      for (let i = 0; i < 3; i++) el.after(el.cloneNode(true));
+    });
+    check(await measure(), `${theme}, six`);
+  }
 });

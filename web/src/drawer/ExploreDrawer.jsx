@@ -25,9 +25,11 @@ const PHONE = "(max-width: 680px), (max-height: 560px)";
  *
  * `search`, `types` and `options` hold the props for SearchBox, TypeFilter and
  * MapOptions.
+ * onToggle({ isOpen, coversMap }) is called as soon as it starts to open or
+ * close. It covers most of the map on a phone.
  * The ref gives getBoxes(), the space the drawer will cover once it is still.
  */
-function ExploreDrawer({ ref, search, types, options }) {
+function ExploreDrawer({ ref, search, types, options, onToggle }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const drawerRef = useRef(null);
@@ -56,7 +58,10 @@ function ExploreDrawer({ ref, search, types, options }) {
     };
   }, []);
 
-  useEffect(() => motionRef.current.setOpen(isOpen), [isOpen]);
+  useEffect(() => {
+    motionRef.current.setOpen(isOpen);
+    onToggle({ isOpen, coversMap: isOpen && matchMedia(PHONE).matches });
+  }, [isOpen, onToggle]);
 
   useImperativeHandle(ref, () => ({
     getBoxes() {
@@ -64,11 +69,19 @@ function ExploreDrawer({ ref, search, types, options }) {
       const panelHeight = isOpen ? panelRef.current.offsetHeight : 0;
       const bottom = offsetTop + panelHeight + barRef.current.offsetHeight;
       const right = offsetLeft + offsetWidth;
-      const hanging = drawerRef.current.querySelector(".tassel");
-      const { width, height } = hanging.getBoundingClientRect();
+      // The rope starts on the bar. Only what hangs below it needs a box.
+      const bar = barRef.current.getBoundingClientRect();
+      const rope = drawerRef.current
+        .querySelector(".tassel")
+        .getBoundingClientRect();
       return [
         { left: offsetLeft, top: offsetTop, right, bottom },
-        { left: right - width, top: bottom, right, bottom: bottom + height },
+        {
+          left: right - (bar.right - rope.left),
+          top: bottom,
+          right,
+          bottom: bottom + rope.bottom - bar.bottom,
+        },
       ];
     },
   }));
@@ -85,6 +98,8 @@ function ExploreDrawer({ ref, search, types, options }) {
     setIsOpen(motionRef.current.endDrag(time));
     setIsDragging(false);
   }, []);
+
+  const toggle = useCallback(() => setIsOpen((open) => !open), []);
 
   const close = () => {
     // Closing makes the panel inert, so keep keyboard focus on the bar. A
@@ -131,7 +146,7 @@ function ExploreDrawer({ ref, search, types, options }) {
           ref={barRef}
           type="button"
           className="drawer-bar"
-          onClick={() => setIsOpen((open) => !open)}
+          onClick={toggle}
           aria-expanded={isOpen}
           aria-controls="drawer-panel"
         >
@@ -145,6 +160,7 @@ function ExploreDrawer({ ref, search, types, options }) {
           onPullStart={handlePullStart}
           onPullMove={handlePullMove}
           onPullEnd={handlePullEnd}
+          onTap={toggle}
         />
       </div>
       <div ref={revealRef} className="drawer-reveal">

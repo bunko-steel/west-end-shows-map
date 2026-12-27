@@ -1,5 +1,5 @@
 /**
- * Hand-placed-looking details: trees, waves and glints of light.
+ * Hand-placed-looking details: trees and waves.
  *
  * Every detail is worked out from its place on the map and a fixed seed, so it
  * is the same in every tile, on every visit. Each square of a grid holds one.
@@ -199,17 +199,16 @@ const STROKES = {
     path.quadraticCurveTo(x + l * 0.25, y - 2 * h, x + l * 0.5, y);
     path.quadraticCurveTo(x + l * 0.75, y + 2 * h, x + l, y);
   },
-  glint: (path, x, y, l) => path.lineTo(x + l, y),
 };
 
 /**
  * Short strokes on the water. All stay clear of the banks, so narrow water
  * simply has fewer.
- * @param {"crest"|"ripple"|"glint"} kind
+ * @param {"crest"|"ripple"} kind
  * @param {[number, number]} length - shortest and longest
  * @param {{colour: string, share: number}[]} inks - shares that add up to 1
  */
-export function drawStrokes(tile, { kind, gap, length, height = 0, width, inks }) {
+export function drawStrokes(tile, { kind, gap, length, height, width, inks }) {
   const { ctx, geometry } = tile;
   if (tile.area("water").shapes.length === 0) return;
   const depth = getDepth(geometry, "water");

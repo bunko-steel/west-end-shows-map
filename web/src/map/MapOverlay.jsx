@@ -7,16 +7,19 @@
  */
 
 import { memo, useImperativeHandle, useLayoutEffect, useRef } from "react";
+import { drawChosen, measureLabel } from "./chosenLabel";
+import ChosenPlace from "./ChosenPlace";
+import { getSlide, pickSpot } from "./chosenSpot";
 import {
   THEATRE_LINE_HEIGHT,
   isFilteredOut,
   layoutOverlay,
 } from "./labelLayout";
+import { fitLabel, snapMiddle } from "./labelText";
 import TheatreIcon from "./TheatreIcon";
 import "./overlay.css";
 
-const TAG_PADDING = 7; // px either side of a name shown on hover
-const TAG_HEIGHT = 24;
+const TAG_PADDING = { x: 8, y: 7 }; // px around a name shown on hover
 const SCREEN_MARGIN = 8;
 
 function describe(theatre) {
@@ -50,15 +53,24 @@ function MapOverlay({
   shownType,
   onSelect,
   onKeyboardFocus,
+  getObstacles,
+  themeId,
 }) {
   const svgRef = useRef(null);
   const linesRef = useRef(null);
   const spotsRef = useRef(null);
   const tagRef = useRef(null);
+  const chosenRef = useRef(null);
   const elementsRef = useRef(new Map()); // theatre or station id -> its <g>
   const layoutRef = useRef({ k: null, isStale: true, previousSpots: new Map() });
-  const viewRef = useRef(null); // { view, pixelRatio, width }
+  const viewRef = useRef(null); // { view, size, pixelRatio }
   const pointedRef = useRef({ hovered: null, focused: null }); // theatre ids
+
+  // One place at a time is picked out: a theatre, or a station searched for.
+  const chosenId = selectedId ?? highlightedId;
+  const chosen =
+    theatres.find((t) => t.id === chosenId) ??
+    stations.find((s) => s.id === chosenId);
 
   const register = (id) => (element) => {
     const elements = elementsRef.current;
@@ -70,28 +82,66 @@ function MapOverlay({
   const updateTag = () => {
     const { hovered, focused } = pointedRef.current;
     const { labels, markers, iconScale } = layoutRef.current;
-    const id = [hovered, focused].find((id) => id && !labels?.has(id));
+    const id = [hovered, focused].find(
+      (id) => id && id !== selectedId && !labels?.has(id)
+    );
     const tag = tagRef.current;
     tag.toggleAttribute("data-shown", Boolean(id));
     if (!id) return;
     const { x, y } = markers.find((marker) => marker.id === id);
     const text = tag.querySelector("text");
     text.textContent = getMapName(theatres.find((t) => t.id === id).name);
-    const width = text.getComputedTextLength() + 2 * TAG_PADDING;
+    const { width, height } = fitLabel(text, TAG_PADDING);
     const { view, size } = viewRef.current;
-    const above = y - 14 * iconScale - TAG_HEIGHT;
+    const above = y - 14 * iconScale - height;
     const top = above + view.y > SCREEN_MARGIN ? above : y + 14 * iconScale;
     const least = SCREEN_MARGIN - view.x;
     const most = size.width - SCREEN_MARGIN - width - view.x;
     const left = Math.max(least, Math.min(x - width / 2, most));
-    tag.setAttribute("transform", `translate(${left} ${top})`);
-    tag.querySelector("rect").setAttribute("width", width);
-    text.setAttribute("x", width / 2);
+    const middle = [
+      snapMiddle(left + width / 2, width),
+      snapMiddle(top + height / 2, height),
+    ];
+    tag.setAttribute("transform", `translate(${middle.join(" ")})`);
+    const rect = tag.querySelector("rect");
+    rect.setAttribute("x", -width / 2);
+    rect.setAttribute("y", -height / 2);
+    rect.setAttribute("width", width);
+    rect.setAttribute("height", height);
   };
 
   const point = (kind, id) => {
     pointedRef.current[kind] = id;
     updateTag();
+  };
+
+  /** Which side of the chosen place its label goes, in the current view. */
+  const pickSide = ({ spots }) => {
+    const layout = layoutRef.current;
+    const { view, size } = viewRef.current;
+    const side = layout.sideOf === chosenId ? layout.side : null;
+    const spot = pickSpot(spots, view, size, getObstacles(), side);
+    Object.assign(layout, { sideOf: chosenId, side: spot.side });
+    return spot;
+  };
+
+  const placeChosen = (spot) => {
+    const layout = layoutRef.current;
+    const { view, size } = viewRef.current;
+    const slide = getSlide(spot, view, size);
+    if (layout.drawn?.spot === spot && layout.drawn.slide === slide) return;
+    drawChosen(chosenRef.current, layout.chosenPlace, spot, slide);
+    layout.drawn = { spot, slide };
+  };
+
+  /** After the map or something over it moved: the label may need to as well. */
+  const updateChosen = () => {
+    const { chosenPlace, side, k } = layoutRef.current;
+    if (!chosenPlace || !viewRef.current) return;
+    const spot = pickSide(chosenPlace);
+    // On another side it covers different names, so they are placed again.
+    if (spot.side === side) placeChosen(spot);
+    else applyLayout(k);
   };
 
   const applyLayout = (k) => {
@@ -110,19 +160,25 @@ function MapOverlay({
         nameLines: getNameLines(theatre.name),
       }));
       layout.stations = stations.map(measure);
+      layout.chosen = chosen
+        ? { id: chosen.id, ...measureLabel(chosenRef.current) }
+        : null;
       layout.isStale = false;
     }
 
-    const { markers, labels, iconScale } = layoutOverlay({
+    const { markers, labels, iconScale, chosenPlace } = layoutOverlay({
       theatres: layout.theatres,
       stations: layout.stations,
       k,
-      selectedId,
-      highlightedId,
+      chosen: layout.chosen,
+      pickSpot: pickSide,
       shownType,
       previousSpots: layout.previousSpots,
     });
-    Object.assign(layout, { k, markers, labels, iconScale });
+    Object.assign(layout, { k, markers, labels, iconScale, chosenPlace });
+    if (chosenPlace) {
+      placeChosen(chosenPlace.spots.find((spot) => spot.side === layout.side));
+    }
 
     const placeName = (element, id, x, y) => {
       const label = labels.get(id);
@@ -160,12 +216,20 @@ function MapOverlay({
   };
 
   const draw = (view, size, pixelRatio) => {
+    const last = viewRef.current;
+    const isResized =
+      last?.size.width !== size.width ||
+      last.size.height !== size.height ||
+      last.pixelRatio !== pixelRatio;
+    // Text may be another size now, so everything is measured again.
+    if (isResized) layoutRef.current.isStale = true;
     viewRef.current = { view, size, pixelRatio };
     // On whole pixels, exactly where mapPainter.js puts the map underneath
     const snap = (value) => Math.round(value * pixelRatio) / pixelRatio;
     svgRef.current.style.transform = `translate(${snap(view.x)}px, ${snap(view.y)}px)`;
     const layout = layoutRef.current;
     if (layout.isStale || layout.k !== view.k) applyLayout(view.k);
+    else updateChosen();
   };
 
   const redraw = () => {
@@ -177,14 +241,17 @@ function MapOverlay({
 
   useImperativeHandle(ref, () => ({
     draw,
+    updateChosen,
+    getChosen: () => chosen ?? null,
     focusTheatre: (id) => elementsRef.current.get(id)?.focus(),
   }));
 
-  // New stations, a new selection or a filter change which names fit.
+  // New stations, a new selection or a filter change which names fit, and a
+  // theme could change the size of its text.
   useLayoutEffect(() => {
     redraw();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- redraw is remade each render
-  }, [theatres, stations, selectedId, highlightedId, shownType]);
+  }, [theatres, stations, selectedId, highlightedId, shownType, themeId]);
 
   // Name widths are only right once the web fonts have arrived.
   useLayoutEffect(() => {
@@ -227,7 +294,6 @@ function MapOverlay({
             className="station"
             data-highlighted={station.id === highlightedId || undefined}
           >
-            <circle className="station-ring" r="14" />
             <circle className="station-dot" r="3.4" />
             <text>{station.name}</text>
           </g>
@@ -270,7 +336,6 @@ function MapOverlay({
               {/* A spotlight from above, for the themes that have one */}
               <path className="stage-beam" d="M-4-62H4L18 8.5H-18Z" />
               <ellipse className="stage-pool" cy="8.5" rx="19" ry="6.4" />
-              <circle className="theatre-ring" r="17" />
               <g className="theatre-marker">
                 <TheatreIcon />
               </g>
@@ -290,9 +355,17 @@ function MapOverlay({
         );
       })}
       <g ref={tagRef} className="theatre-tag" aria-hidden="true">
-        <rect height={TAG_HEIGHT} rx="4" />
-        <text y={TAG_HEIGHT / 2} />
+        <rect rx="4" />
+        <text />
       </g>
+      {chosen && (
+        <ChosenPlace
+          ref={chosenRef}
+          id={chosen.id}
+          lines={getNameLines(chosen.name)}
+          isTheatre={chosen.id === selectedId}
+        />
+      )}
     </svg>
   );
 }

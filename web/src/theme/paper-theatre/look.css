@@ -83,6 +83,10 @@
   transform: translate(1.6px, 2.8px);
 }
 
+[data-theme="paper-theatre"] .chosen-label {
+  filter: drop-shadow(1.6px 2.8px 1px rgb(58 26 18 / 0.42));
+}
+
 [data-theme="paper-theatre"] .ticket-strip {
   background: linear-gradient(to left, rgb(10 36 44 / 0.45), transparent 9px),
     var(--strip);

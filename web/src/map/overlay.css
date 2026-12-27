@@ -46,28 +46,11 @@
   stroke-width: 1.4px;
 }
 
-.station-ring {
-  display: none;
-  fill: var(--label-outline);
-  stroke: var(--label);
-  stroke-width: 3px;
-}
-
-/* A station found by searching: ringed like a chosen theatre, but in ink. */
-.station[data-highlighted] .station-ring {
-  display: block;
-}
-
+/* A station found by searching. Its label is in "The chosen place" below. */
 .station[data-highlighted] .station-dot {
-  fill: var(--label);
-  stroke: var(--label);
-  transform: scale(1.9);
-}
-
-.station[data-highlighted] text {
-  font-size: 19px;
-  fill: var(--label);
-  stroke-width: 5px;
+  fill: var(--chosen);
+  stroke: var(--label-outline);
+  transform: scale(2);
 }
 
 /* A theatre with close neighbours moves aside, and this says where from. */
@@ -86,7 +69,7 @@
 
 .theatre {
   cursor: pointer;
-  outline: none; /* replaced by .theatre-ring, which works in every browser */
+  outline: none; /* replaced by .icon-focus, which follows the icon */
 }
 
 .theatre-tap {
@@ -128,6 +111,7 @@
   fill: var(--marker-edge);
 }
 
+.icon-focus,
 .icon-glow,
 .icon-shadow,
 .icon-bulbs,
@@ -136,37 +120,103 @@
   display: none; /* only some themes have these */
 }
 
-/* Hover lifts it, choosing it adds a ring, and the keyboard has its own ring. */
-.theatre-ring {
-  fill: none;
-}
-
-.theatre[aria-pressed="true"] .theatre-marker {
-  transform: scale(1.22);
-}
-
-.theatre[aria-pressed="true"] .theatre-ring {
-  fill: var(--label-outline);
-  stroke: var(--marker);
-  stroke-width: 2.6px;
-}
-
-.theatre:focus-visible .theatre-ring {
-  r: 15.2px; /* close in, so that it stays clear of the name */
-  fill: var(--focus-halo);
-  stroke: var(--focus);
-  stroke-width: 3px;
-}
-
-.theatre[aria-pressed="true"]:focus-visible .theatre-ring {
-  r: 17px;
-}
-
-/* Only with a mouse: a finger would leave it stuck on the last one touched. */
+/* Hover lifts it a little. */
 @media (hover: hover) {
+  /* Only with a mouse: a finger would leave it stuck on the last one touched. */
   .theatre:hover .theatre-marker {
-    transform: scale(1.28);
+    transform: translateY(-1.5px) scale(1.18);
   }
+}
+
+/* The keyboard's outline follows the icon, with a gap in between. */
+.theatre:focus-visible .icon-focus,
+.map-marks:has(.theatre[aria-pressed="true"]:focus-visible) .chosen .icon-focus {
+  display: block;
+}
+
+.icon-focus path {
+  fill: none;
+  stroke: var(--focus-halo);
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.icon-focus .focus-outer {
+  stroke-width: 13px;
+}
+
+.icon-focus .focus-line {
+  stroke: var(--focus);
+  stroke-width: 10px;
+}
+
+.icon-focus .focus-gap {
+  stroke-width: 4px;
+}
+
+/* The chosen place: see ChosenPlace.jsx. It stands in for the theatre's own
+   marker, and is larger, lifted off the map and labelled. */
+.theatre[aria-pressed="true"] .theatre-marker {
+  opacity: 0;
+  transition: none;
+}
+
+.chosen {
+  pointer-events: none;
+}
+
+.chosen-building {
+  transform: translateY(-3px) scale(1.45); /* CHOSEN_THEATRE in labelLayout.js */
+  animation: rise 0.2s ease-out;
+}
+
+@keyframes rise {
+  from {
+    transform: none;
+  }
+}
+
+.chosen-shadow {
+  fill: var(--shadow);
+}
+
+.chosen-label {
+  cursor: default;
+  pointer-events: auto;
+}
+
+.label-edge {
+  fill: var(--label-outline);
+  stroke: var(--label-outline);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.label-fill {
+  fill: var(--chosen);
+}
+
+.chosen-label rect {
+  rx: var(--label-radius, min(var(--radius), 5px));
+}
+
+.label-trim {
+  display: none; /* only some themes have this */
+  fill: none;
+  stroke: var(--chosen-text);
+  stroke-width: 1px;
+}
+
+/* labelText.js centres the letters in both kinds of label, not the browser. */
+.map-marks :is(.chosen-label, .theatre-tag) text {
+  text-anchor: start;
+  dominant-baseline: alphabetic;
+}
+
+.chosen-label text {
+  font: italic 600 18px var(--font-body);
+  fill: var(--chosen-text);
+  stroke: none;
 }
 
 /* The name of the theatre being pointed at, when the map has no room for it. */

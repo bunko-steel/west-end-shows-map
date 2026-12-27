@@ -100,6 +100,7 @@ function MapView() {
   const viewRef = useRef(null);
   const titleRef = useRef(null);
   const noteRef = useRef(null);
+  const creditRef = useRef(null);
   const drawerRef = useRef(null);
   const cardRef = useRef(null);
   const cameraRef = useRef(null);
@@ -141,31 +142,47 @@ function MapView() {
     if (data) painterRef.current.load(data.files).catch(fail);
   }, [data, fail]);
 
+  /** Everything lying over the map, where it will be once it stops moving. */
+  const getObstacles = useCallback(() => {
+    const covers = [titleRef, noteRef, creditRef].map((ref) => ref.current);
+    if (!cardRef.current.inert) covers.push(cardRef.current);
+    const drawer = drawerRef.current?.getBoxes() ?? [];
+    return [...covers.map(getLayoutBox), ...drawer];
+  }, []);
+  const updateChosen = useCallback(() => overlayRef.current.updateChosen(), []);
+
+  // An opening drawer mustn't hide the chosen place. On a phone it covers nearly
+  // everything, so there the map stays put.
+  const handleDrawerToggle = useCallback(
+    ({ isOpen, coversMap }) => {
+      updateChosen();
+      const chosen = overlayRef.current.getChosen();
+      if (!isOpen || coversMap || !chosen) return;
+      cameraRef.current.bringOut(chosen, getObstacles());
+    },
+    [getObstacles, updateChosen]
+  );
+
   // The drawer leaves room for the ticket where they'd otherwise overlap.
   useLayoutEffect(() => {
     const observer = new ResizeObserver(() => {
       const height = `${cardRef.current.offsetHeight}px`;
       viewRef.current.style.setProperty("--card-height", height);
+      updateChosen();
     });
     observer.observe(cardRef.current);
     return () => observer.disconnect();
-  }, []);
+  }, [updateChosen]);
 
   // Runs once the ticket and drawer have changed, so their new sizes are known.
   useLayoutEffect(() => {
     if (!destination) return;
     const isStation = destination.kind === "station";
-    const obstacles = [
-      getLayoutBox(titleRef.current),
-      getLayoutBox(noteRef.current),
-      ...drawerRef.current.getBoxes(),
-    ];
-    if (!isStation) obstacles.push(getLayoutBox(cardRef.current));
     cameraRef.current.visit(destination.point, {
       ...(isStation ? STATION_SCALES : THEATRE_SCALES),
-      obstacles,
+      obstacles: getObstacles(),
     });
-  }, [destination]);
+  }, [destination, getObstacles]);
 
   // Opening a ticket moves the map if the ticket would hide its theatre.
   useEffect(() => {
@@ -174,9 +191,12 @@ function MapView() {
       theatres.find((t) => t.id === selectedId),
       () => getLayoutBox(cardRef.current),
       FOCUS_MARGINS,
-      { isPlaced: destination !== null }
+      { isPlaced: destination !== null, obstacles: getObstacles() }
     );
-  }, [selectedId, destination]);
+  }, [selectedId, destination, getObstacles]);
+
+  // Again now that the ticket, drawer and message have all changed as well.
+  useLayoutEffect(updateChosen, [selection, stationId, filter, updateChosen]);
 
   useEffect(() => {
     if (!filter.clearedFor) return;
@@ -308,11 +328,13 @@ function MapView() {
           shownType={filter.type}
           onSelect={handleSelect}
           onKeyboardFocus={handleKeyboardFocus}
+          getObstacles={getObstacles}
+          themeId={themeId}
         />
       </div>
 
       <div className="map-frame" />
-      <p className="map-credit">
+      <p ref={creditRef} className="map-credit">
         Map data ©{" "}
         <a
           href="https://www.openstreetmap.org/copyright"
@@ -344,6 +366,7 @@ function MapView() {
         search={search}
         types={types}
         options={options}
+        onToggle={handleDrawerToggle}
       />
       {/* The ticket announces itself. A station has only its mark on the map. */}
       <p className="visually-hidden" role="status">

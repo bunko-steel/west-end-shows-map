@@ -1,9 +1,12 @@
 /* One strip divided into choices, with each number under its name. */
 .filter {
+  --line: 1.5px;
+  --inner-radius: max(0px, var(--radius) - var(--line)); /* inside the border */
+
   display: flex;
   margin: 0;
   padding: 0;
-  border: 1.5px solid var(--button);
+  border: var(--line) solid var(--button);
   border-radius: var(--radius);
 }
 
@@ -17,10 +20,20 @@
   box-sizing: border-box;
   min-height: 46px;
   padding: 0 6px;
-  border-radius: 6px;
   font: italic 600 18px / 1 var(--font-body);
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* Only the strip's own corners are curved, however many choices there are. */
+.filter-choice:first-of-type {
+  border-start-start-radius: var(--inner-radius);
+  border-end-start-radius: var(--inner-radius);
+}
+
+.filter-choice:last-of-type {
+  border-start-end-radius: var(--inner-radius);
+  border-end-end-radius: var(--inner-radius);
 }
 
 .filter-choice + .filter-choice::before {
@@ -57,6 +70,7 @@
 }
 
 .filter-choice:has(:focus-visible) {
+  z-index: 1; /* so the next choice doesn't cover the outline */
   outline: 3px solid var(--focus);
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--focus-halo);

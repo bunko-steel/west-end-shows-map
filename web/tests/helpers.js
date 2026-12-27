@@ -276,3 +276,45 @@ export async function openDrawer(page) {
     page.getByRole("button", { name: "Explore", expanded: true })
   ).toBeVisible();
 }
+
+/**
+ * The chosen theatre or station and its label: whether all of it is on screen,
+ * and what covers any of it.
+ */
+export const inspectChosen = (page) =>
+  page.evaluate(() => {
+    const parts = document.querySelectorAll(
+      ".chosen-label, .chosen-building .icon-roof, .chosen-building .icon-step, " +
+        ".station[data-highlighted] .station-dot"
+    );
+    const boxes = [...parts].map((part) => part.getBoundingClientRect());
+    const covers = [
+      ".drawer",
+      ".tassel",
+      ".map-title",
+      ".map-card",
+      ".filter-note:not(:has(p:empty))",
+    ].filter((selector) => {
+      const element = document.querySelector(selector);
+      if (!element || getComputedStyle(element).opacity === "0") return false;
+      if (getComputedStyle(element).visibility === "hidden") return false;
+      const other = element.getBoundingClientRect();
+      return boxes.some(
+        (box) =>
+          box.left < other.right &&
+          other.left < box.right &&
+          box.top < other.bottom &&
+          other.top < box.bottom
+      );
+    });
+    const isInside =
+      boxes.length > 1 &&
+      boxes.every(
+        (box) =>
+          box.left >= 0 &&
+          box.top >= 0 &&
+          box.right <= innerWidth &&
+          box.bottom <= innerHeight
+      );
+    return { covers, isInside };
+  });

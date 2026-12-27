@@ -46,6 +46,10 @@
   background: var(--grid), var(--panel);
 }
 
+[data-theme="royal"] .label-trim {
+  display: block;
+}
+
 [data-theme="royal"] .ticket-strip {
   background: var(--grid), var(--strip);
 }

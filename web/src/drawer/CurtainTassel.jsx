@@ -6,16 +6,21 @@ import {
 } from "./ropeAnimation";
 import "./tassel.css";
 
-// Sizes are screen pixels. The drawing starts on the bar: y = BAR_EDGE is the
-// bar's bottom edge, and tassel.css places it there.
-const WIDTH = 56;
+// Sizes are screen pixels. The drawing starts at the top of the bar, and the
+// fitting is screwed to the middle of it: a plate, a ring and a stud.
+const WIDTH = 60;
 const CX = WIDTH / 2;
-const BAR_EDGE = 22;
-const STUD = { y: BAR_EDGE - 11, r: 5.5 };
-const RING = { y: BAR_EDGE + 1, r: 6.5 };
-const ANCHOR = { x: CX, y: RING.y + RING.r + 2 };
+const BAR_HEIGHT = 44; // --bar-height in drawer.css
+const CY = BAR_HEIGHT / 2;
+const PLATE_RADIUS = 13;
+const RING_RADIUS = 8.5;
+const STUD_RADIUS = 4;
+const ANCHOR = { x: CX, y: CY + RING_RADIUS + 3 };
 
-// The fringe, drawn from the end of the cord (0, 0) downwards.
+const TAP_DISTANCE = 4; // px. Moving less than this isn't a pull.
+
+// The tassel, drawn from the end of the cord (0, 0) downwards, then enlarged.
+const TASSEL_SCALE = 1.42;
 const CAP_BOTTOM = 9;
 const FRINGE_TOP = 12;
 
@@ -38,26 +43,27 @@ function makeFringe(count, topWidth, bottomWidth, length) {
   }).join(" ");
 }
 
-const FRINGE_LENGTH = TASSEL_LENGTH - FRINGE_TOP;
-const FRINGE_BACK = makeFringe(8, 8, 17, FRINGE_LENGTH);
-const FRINGE_FRONT = makeFringe(7, 7, 13.5, FRINGE_LENGTH - 1.5);
+const FRINGE_LENGTH = TASSEL_LENGTH / TASSEL_SCALE - FRINGE_TOP;
+const FRINGE_BACK = makeFringe(9, 8, 17, FRINGE_LENGTH);
+const FRINGE_FRONT = makeFringe(8, 7, 14, FRINGE_LENGTH - 1.5);
 
 // Changes whenever a resize or browser zoom changes what a pixel means.
 const getWindowShape = () =>
   `${window.innerWidth}x${window.innerHeight}@${window.devicePixelRatio}`;
 
 /**
- * The ring, cord and tassel. The ring is fixed to the bar. Everything below it
- * swings, and can be pulled.
+ * The ring, cord and tassel. The ring is fixed to the bar. The cord hangs from
+ * it, in front of the bar, and can be pulled.
  *
  * onPullMove gets the distance pulled since the last call, in pixels.
  * onPullEnd fires exactly once per pull, however it ends. All three also get
- * the event's time.
+ * the event's time. onTap means the cord was pressed where it crosses the bar,
+ * without pulling, so it was the bar they were after.
  */
-function CurtainTassel({ ref, onPullStart, onPullMove, onPullEnd }) {
+function CurtainTassel({ ref, onPullStart, onPullMove, onPullEnd, onTap }) {
   const svgRef = useRef(null);
   const animationRef = useRef(null);
-  const dragRef = useRef(null); // { pointerId, lastY, windowShape } while pulling
+  const dragRef = useRef(null); // while pulling: see handlePointerDown
 
   useEffect(() => {
     const animation = createRopeAnimation(svgRef.current, ANCHOR);
@@ -88,6 +94,9 @@ function CurtainTassel({ ref, onPullStart, onPullMove, onPullEnd }) {
       pointerId: e.pointerId,
       lastY: e.clientY,
       windowShape: getWindowShape(),
+      start: { x: e.clientX, y: e.clientY },
+      isTap:
+        e.clientY - svgRef.current.getBoundingClientRect().top < BAR_HEIGHT,
     };
     animationRef.current.setPointer({ clientX: e.clientX, clientY: e.clientY });
     animationRef.current.setPulling(true);
@@ -104,6 +113,10 @@ function CurtainTassel({ ref, onPullStart, onPullMove, onPullEnd }) {
     }
     animationRef.current.setPointer({ clientX: e.clientX, clientY: e.clientY });
     if (!drag) return;
+    const { start } = drag;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > TAP_DISTANCE) {
+      drag.isTap = false;
+    }
     // After a resize, positions can't be compared with the last one. Skipping
     // one movement stops the drawer jumping.
     const windowShape = getWindowShape();
@@ -114,14 +127,20 @@ function CurtainTassel({ ref, onPullStart, onPullMove, onPullEnd }) {
     drag.windowShape = windowShape;
   };
 
+  const handlePointerCancel = () => {
+    if (dragRef.current) dragRef.current.isTap = false;
+  };
+
   // Runs on lost capture, which covers release, cancel and the element going
   // away, and on any movement with no button held. The first one counts.
   const endPull = (e) => {
     if (dragRef.current?.pointerId !== e.pointerId) return;
+    const { isTap } = dragRef.current;
     dragRef.current = null;
     animationRef.current.setPulling(false);
     animationRef.current.setPointer(null);
     onPullEnd(e.timeStamp);
+    if (isTap) onTap();
   };
 
   const handlePointerLeave = () => {
@@ -136,6 +155,7 @@ function CurtainTassel({ ref, onPullStart, onPullMove, onPullEnd }) {
       aria-hidden="true" // the Explore button does the same job
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
+      onPointerCancel={handlePointerCancel}
       onLostPointerCapture={endPull}
       onPointerLeave={handlePointerLeave}
     >
@@ -161,35 +181,38 @@ function CurtainTassel({ ref, onPullStart, onPullMove, onPullEnd }) {
         <path data-part="grooves" className="cord-grooves" />
         <path data-part="shine" className="cord-shine" />
         <g data-part="tassel">
-          <path className="fringe-edge" d={FRINGE_BACK} />
-          <path className="fringe-back" d={FRINGE_BACK} />
-          <path className="fringe-front" d={FRINGE_FRONT} />
-          <path className="tassel-cap" d={CAP} />
-          <rect
-            className="tassel-metal"
-            x="-5.5"
-            y={CAP_BOTTOM - 0.5}
-            width="11"
-            height={FRINGE_TOP - CAP_BOTTOM + 0.5}
-            rx="1.4"
-          />
+          <g transform={`scale(${TASSEL_SCALE})`}>
+            <path className="fringe-edge" d={FRINGE_BACK} />
+            <path className="fringe-back" d={FRINGE_BACK} />
+            <path className="fringe-front" d={FRINGE_FRONT} />
+            <path className="tassel-cap" d={CAP} />
+            <rect
+              className="tassel-metal"
+              x="-5.5"
+              y={CAP_BOTTOM - 0.5}
+              width="11"
+              height={FRINGE_TOP - CAP_BOTTOM + 0.5}
+              rx="1.4"
+            />
+          </g>
         </g>
       </g>
 
       {/* Fixed to the bar. The cord is looped around the ring's lower edge. */}
       <g className="tassel-fitting">
-        <circle className="ring-edge" cx={CX} cy={RING.y} r={RING.r} />
-        <circle className="tassel-ring" cx={CX} cy={RING.y} r={RING.r} />
+        <circle className="tassel-plate" cx={CX} cy={CY} r={PLATE_RADIUS} />
+        <circle className="ring-edge" cx={CX} cy={CY} r={RING_RADIUS} />
+        <circle className="tassel-ring" cx={CX} cy={CY} r={RING_RADIUS} />
         <rect
           className="cord-loop"
-          x={CX - 3.75}
-          y={RING.y + RING.r - 3.5}
-          width="7.5"
-          height="7.5"
-          rx="3"
+          x={CX - 5.5}
+          y={CY + RING_RADIUS - 4}
+          width="11"
+          height="9.5"
+          rx="4"
         />
-        <circle className="tassel-metal" cx={CX} cy={STUD.y} r={STUD.r} />
-        <circle className="stud-shine" cx={CX - 1.7} cy={STUD.y - 1.9} r="1.3" />
+        <circle className="tassel-metal" cx={CX} cy={CY} r={STUD_RADIUS} />
+        <circle className="stud-shine" cx={CX - 1.2} cy={CY - 1.4} r="1.1" />
       </g>
     </svg>
   );

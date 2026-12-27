@@ -14,6 +14,8 @@ export default {
     marker: "#dc2f25",
     markerWall: "#dc2f25",
     markerEdge: "#f6f1ea",
+    chosen: "#c9281d",
+    chosenText: "#fffaf3",
     title: "#fffaf3",
     frame: "#262323",
     bar: "#262323",

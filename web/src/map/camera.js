@@ -54,7 +54,7 @@ export function viewFromCentre(centre, k, size) {
   );
 }
 
-// Room for a marker's ring and name, which can be centred below it.
+// Room for the chosen building and its label, which can be to either side.
 const CLEARANCE = { side: 90, above: 40 };
 const NO_GAP = { side: 0, above: 0 };
 

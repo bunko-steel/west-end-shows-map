@@ -10,8 +10,8 @@
 import { createRope, stepRope } from "./ropePhysics";
 import { buildCord } from "./ropeShape";
 
-export const CORD_THICKNESS = 6;
-export const TASSEL_LENGTH = 35;
+export const CORD_THICKNESS = 9.5;
+export const TASSEL_LENGTH = 50;
 
 const NODE_COUNT = 12;
 const MIN_CORD_LENGTH = 8;
@@ -34,7 +34,7 @@ const MAX_TUG = 2.5; // px per step
 // Negative, so an opening drawer sends it inwards, not off the screen's edge.
 const SWAY = -0.5;
 
-const CURSOR_RADIUS = 10; // how close counts as "nearby"
+const CURSOR_RADIUS = 12; // how close counts as "nearby"
 const CURSOR_STRENGTH = 2; // how hard a nearby node gets pushed
 // How far the tip can be held from the ring, as a share of the cord.
 const MAX_REACH = 0.96;

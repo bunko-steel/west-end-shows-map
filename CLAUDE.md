@@ -47,9 +47,14 @@ because d3 doesn't apply its own limits to it.
 - The opening view fits in all but the two Victoria theatres. Phones open closer in
   (`MIN_OPENING_SCALE`), with the outermost theatres off screen.
 - An open ticket mustn't hide its theatre: `keepInSight()` moves the map just
-  enough, and again after a resize, unless the visitor has panned away.
+  enough, and again after a resize, unless the visitor has panned away. Nor must an
+  opening drawer, except on a phone, where it covers nearly everything.
 - Camera changes never go through React state. They draw directly.
 - Marker and label layout depends on scale only, so labels hold still in a pan.
+  Only the chosen place's label may change sides or slide (`map/chosenSpot.js`), to
+  stay on screen and clear of the title, drawer and ticket.
+- Names on solid labels are centred by their visible letters (`map/labelText.js`),
+  not by the font's text box, which is uneven. Never nudge one by hand.
 - Theatres too close together are moved apart, with a line to the true spot. Never
   move one without it.
 
@@ -106,7 +111,8 @@ keeps them and moves them with the camera.
 ## Drawer, search and filter
 
 - `drawer/drawerMotion.js` is the only thing that moves the drawer. The bar, ring
-  and rope are one element below the panel. Never animate them separately.
+  and rope are one element below the panel, with the ring fixed to the middle of the
+  bar's right-hand end. Never animate them separately.
 - Former and alternative names are in `search/aliases.js`.
 - Choosing a theatre that the filter has faded clears the filter and says so.
 

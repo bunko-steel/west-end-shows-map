@@ -8,7 +8,9 @@ import { world } from "./projection";
 
 const GRID = 32; // spots tried along each side
 const COMFORTABLE = 130; // px of space around the place. More isn't better.
-const ENOUGH = 56; // px, room for the marker and its ring
+const ENOUGH = 56; // px, room for the chosen building and its label
+const LEAST = 40; // px, room for the building. Its label finds a free side.
+const NUDGE_GRID = 12; // px between the spots tried for the shortest move
 const ZOOM_STEP = 1.25;
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
@@ -23,12 +25,16 @@ function getClearance(x, y, size, obstacles) {
   return clearance;
 }
 
+/** Near the map's edge, coverage limits where on screen a place can appear. */
+const getReach = (point, k, size) => ({
+  minX: Math.max(0, size.width - (world.width - point.x) * k),
+  maxX: Math.min(size.width, point.x * k),
+  minY: Math.max(0, size.height - (world.height - point.y) * k),
+  maxY: Math.min(size.height, point.y * k),
+});
+
 function findBestSpot(point, k, size, obstacles) {
-  // Near the map's edge, coverage limits where on screen the place can appear.
-  const minX = Math.max(0, size.width - (world.width - point.x) * k);
-  const maxX = Math.min(size.width, point.x * k);
-  const minY = Math.max(0, size.height - (world.height - point.y) * k);
-  const maxY = Math.min(size.height, point.y * k);
+  const { minX, maxX, minY, maxY } = getReach(point, k, size);
 
   let best = { score: -Infinity };
   for (let i = 0; i <= GRID; i++) {
@@ -61,6 +67,32 @@ export function findClearView(point, k, size, obstacles) {
   }
   return constrainView(
     { k: best.k, x: best.x - point.x * best.k, y: best.y - point.y * best.k },
+    size
+  );
+}
+
+/**
+ * The shortest pan that brings a place into the open. Gives back the same view
+ * if it is there already, and may zoom in if there is nowhere clear.
+ */
+export function panIntoOpen(point, view, size, obstacles) {
+  const { k } = view;
+  const from = { x: point.x * k + view.x, y: point.y * k + view.y };
+  if (getClearance(from.x, from.y, size, obstacles) >= LEAST) return view;
+
+  const { minX, maxX, minY, maxY } = getReach(point, k, size);
+  let best = null;
+  for (let x = minX; x <= maxX; x += NUDGE_GRID) {
+    for (let y = minY; y <= maxY; y += NUDGE_GRID) {
+      const distance = Math.hypot(x - from.x, y - from.y);
+      if (best && distance >= best.distance) continue;
+      if (getClearance(x, y, size, obstacles) < LEAST) continue;
+      best = { x, y, distance };
+    }
+  }
+  if (!best) return findClearView(point, k, size, obstacles);
+  return constrainView(
+    { k, x: best.x - point.x * k, y: best.y - point.y * k },
     size
   );
 }

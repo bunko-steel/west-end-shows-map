@@ -3,6 +3,7 @@ import {
   expectCovered,
   getCamera,
   getCentre,
+  inspectChosen,
   nextFrame,
   openCard,
   openMap,
@@ -339,7 +340,7 @@ async function expectTheatreInView(page, theatre, where) {
     const covered = await page.locator(".map-card").evaluate((el, { x, y }) => {
       const right = el.offsetLeft + el.offsetWidth;
       const bottom = el.offsetTop + el.offsetHeight;
-      const gap = 20; // the ring round the chosen marker
+      const gap = 20; // room for the chosen building
       return (
         x > el.offsetLeft - gap &&
         x < right + gap &&
@@ -392,6 +393,9 @@ for (const [width, height] of [
         .locator(".theatre-tap")
         .dispatchEvent("click");
       await expectTheatreInView(page, theatre, theatre.name);
+      await expect
+        .poll(() => inspectChosen(page), { message: theatre.name })
+        .toEqual({ covers: [], isInside: true });
       await expectCovered(page, theatre.name);
       await page.locator(".ticket-close").dispatchEvent("click");
     }

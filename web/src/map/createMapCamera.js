@@ -9,7 +9,7 @@
 import { select } from "d3-selection";
 import { zoom as d3Zoom, zoomIdentity } from "d3-zoom";
 import { observeSize } from "../shared/observeSize";
-import { findClearView } from "./clearSpot";
+import { findClearView, panIntoOpen } from "./clearSpot";
 import {
   constrainView,
   getCentre,
@@ -201,15 +201,30 @@ export function createMapCamera(element, { initialBox, onChange }) {
       if (next !== view) glideTo(next);
     },
 
+    /** Glides just enough to bring a world point out from under several boxes. */
+    bringOut(point, obstacles) {
+      const { x, y, k } = view;
+      const [left, top] = [point.x * k + x, point.y * k + y];
+      // Not if they had already moved it off the screen.
+      if (left < 0 || top < 0 || left > size.width || top > size.height) return;
+      const next = panIntoOpen(point, view, size, obstacles);
+      if (next !== view) glideTo(next);
+    },
+
     /**
      * Uncovers a point, and keeps it in sight through later resizes. measure()
      * gives the box covering the map. isPlaced means visit() has already found
-     * it a clear spot. Returns a function that stops this.
+     * it a clear spot. If not, `obstacles` are the other boxes to bring it out
+     * from under, just this once. Returns a function that stops this.
      */
-    keepInSight(point, measure, margins, { isPlaced = false } = {}) {
+    keepInSight(point, measure, margins, { isPlaced = false, obstacles } = {}) {
       const mine = { point, box: measure(), measure, margins, isKept: true };
       subject = mine;
-      if (!isPlaced) this.uncover(point, mine.box, margins);
+      if (!isPlaced) {
+        const next = panClearOf(point, mine.box, margins, view, size);
+        const open = panIntoOpen(point, next, size, [mine.box, ...obstacles]);
+        if (open !== view) glideTo(open);
+      }
       return () => {
         if (subject === mine) subject = null;
       };

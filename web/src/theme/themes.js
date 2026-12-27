@@ -13,6 +13,7 @@
  *   roadMain, roadMinor  minor roads are quieter
  *   marker, markerWall   a theatre's roof and walls
  *   markerEdge           its outline and doors
+ *   chosen, chosenText   the label on the theatre or station picked out
  *   label, labelOutline  theatre names, and what keeps every name readable
  *   station              tube stations and their names, quieter than theatres
  *   title, frame         the site's title, and fine lines around things
@@ -22,7 +23,7 @@
  *   panel, panelText     the drawer's inside, and messages
  *   button, buttonText   buttons in the panel, and whatever is chosen there
  *   rope, ropeEdge       the cord and tassel, and their outline
- *   ropeMetal            the ring, stud and band
+ *   ropeMetal            the plate, ring, stud and band
  * TICKET
  *   paper, paperText     the information panel
  *   accent               production type and status

@@ -82,19 +82,17 @@
     display: block;
   }
 
-  .theatre[aria-pressed="true"] .theatre-ring {
-    fill: none;
-    stroke: none;
+  .chosen-shadow {
+    display: none; /* it stands in the light */
   }
 
-  .theatre[aria-pressed="true"] text {
-    fill: var(--title);
-  }
-
-  .theatre:focus-visible .theatre-ring {
-    fill: none;
-    stroke: var(--focus);
-    stroke-width: 2.6px;
+  /* A row of bulbs around the label */
+  .label-trim {
+    display: block;
+    stroke: var(--accent);
+    stroke-width: 1.8px;
+    stroke-dasharray: 0 5px;
+    stroke-linecap: round;
   }
 }
 

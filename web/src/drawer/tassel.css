@@ -1,10 +1,10 @@
-/* Part of the bar: it is positioned from the bar's bottom edge and never moved
-   separately. --cord-hang (drawer.css) is how far it hangs below. */
+/* Part of the bar: it is positioned from the bar's top right corner and never
+   moved separately. --cord-hang (drawer.css) is how far it hangs below. */
 .tassel {
   position: absolute;
-  top: calc(100% - 22px); /* BAR_EDGE in CurtainTassel.jsx */
-  right: 14px;
-  height: calc(var(--cord-hang) + 22px);
+  top: 0;
+  right: 0;
+  height: calc(var(--bar-height) + var(--cord-hang));
   overflow: visible;
   pointer-events: none; /* only the rope itself can be grabbed */
   touch-action: none;
@@ -37,10 +37,10 @@
   cursor: grabbing;
 }
 
-/* The theme's outline shows the rope up against parks and water. */
+/* The theme's outline shows the rope up against the bar, parks and water. */
 .cord-edge {
   stroke: var(--rope-edge);
-  stroke-width: 8.2px;
+  stroke-width: 12.5px;
 }
 
 .fringe-edge {
@@ -54,13 +54,13 @@
 
 .cord-grooves {
   stroke: var(--rope-shade);
-  stroke-width: 1.1px;
+  stroke-width: 1.6px;
 }
 
 .cord-shine {
   stroke: var(--cord-light);
-  stroke-width: 1.3px;
-  opacity: 0.8;
+  stroke-width: 2px;
+  opacity: 0.85;
 }
 
 .fringe-back {
@@ -70,7 +70,7 @@
 
 .fringe-front {
   stroke: var(--rope);
-  stroke-width: 1.7px;
+  stroke-width: 1.3px;
 }
 
 .tassel .tassel-cap {
@@ -79,7 +79,8 @@
   stroke-width: 0.7px;
 }
 
-.tassel-metal {
+.tassel-metal,
+.tassel-plate {
   fill: url(#tassel-metal);
   stroke: var(--rope-edge);
   stroke-width: 0.7px;
@@ -89,12 +90,18 @@
 .ring-edge {
   fill: none;
   stroke: url(#tassel-metal);
-  stroke-width: 2.6px;
+  stroke-width: 3px;
+}
+
+/* Darker than the ring lying on it */
+.tassel .tassel-plate {
+  fill: var(--metal-dark);
+  stroke-width: 1.5px;
 }
 
 .ring-edge {
   stroke: var(--rope-edge);
-  stroke-width: 4.6px;
+  stroke-width: 5px;
 }
 
 .cord-loop {

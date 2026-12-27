@@ -21,6 +21,12 @@ const BULBS = [-1, -2 / 3, -1 / 3, 0, 1 / 3, 2 / 3, 1].map((side) => ({
 function TheatreIcon() {
   return (
     <>
+      {/* The keyboard's outline: the icon's own shape, in three widths */}
+      <g className="icon-focus">
+        <path className="focus-outer" d={SILHOUETTE} />
+        <path className="focus-line" d={SILHOUETTE} />
+        <path className="focus-gap" d={SILHOUETTE} />
+      </g>
       <circle className="icon-glow" r="17" />
       <path className="icon-shadow" d={SILHOUETTE} />
       <path className="icon-wall" d={WALL} />
