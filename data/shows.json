@@ -1,5 +1,5 @@
 {
-  "lastUpdated": "2026-12-26T19:45:34.547Z",
+  "lastUpdated": "2026-12-28T13:37:23.979Z",
   "shows": [
     {
       "theatreId": "lyceum",
@@ -45,8 +45,8 @@
     },
     {
       "theatreId": "phoenix",
-      "showName": "Stranger Things: The First Shadow",
-      "type": "PLAY",
+      "showName": null,
+      "type": null,
       "status": null
     },
     {
